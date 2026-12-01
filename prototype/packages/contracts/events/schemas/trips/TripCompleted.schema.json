@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uber-prototype.local/contracts/events/trips/TripCompleted.schema.json",
+  "title": "TripCompleted Event",
+  "allOf": [
+    { "$ref": "../envelope.schema.json" },
+    {
+      "type": "object",
+      "properties": {
+        "eventType": { "const": "TripCompleted" },
+        "producer": { "const": "svc-04" },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tripId",
+            "rideRequestId",
+            "riderId",
+            "driverId",
+            "completedAt",
+            "distanceMeters",
+            "durationSeconds",
+            "finalFare",
+            "paymentMode"
+          ],
+          "properties": {
+            "tripId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "rideRequestId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "riderId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "driverId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "completedAt": { "$ref": "../common.schema.json#/$defs/Timestamp" },
+            "distanceMeters": { "type": "integer", "minimum": 0 },
+            "durationSeconds": { "type": "integer", "minimum": 0 },
+            "finalFare": { "$ref": "../common.schema.json#/$defs/Money" },
+            "paymentMode": { "type": "string", "enum": ["card", "cash"] }
+          }
+        }
+      }
+    }
+  ]
+}

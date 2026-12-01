@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "1.0",
+  "eventId": "evt_unknown_001",
+  "eventType": "UnknownDomainEvent",
+  "occurredAt": "2026-11-25T14:30:00Z",
+  "producer": "svc-02",
+  "correlationId": "demo-ride-001",
+  "payload": {
+    "foo": "bar"
+  }
+}

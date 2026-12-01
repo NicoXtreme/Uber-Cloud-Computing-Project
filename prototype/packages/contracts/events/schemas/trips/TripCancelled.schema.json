@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uber-prototype.local/contracts/events/trips/TripCancelled.schema.json",
+  "title": "TripCancelled Event",
+  "allOf": [
+    { "$ref": "../envelope.schema.json" },
+    {
+      "type": "object",
+      "properties": {
+        "eventType": { "const": "TripCancelled" },
+        "producer": { "const": "svc-04" },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tripId",
+            "rideRequestId",
+            "riderId",
+            "driverId",
+            "cancelledBy",
+            "cancelledAt"
+          ],
+          "properties": {
+            "tripId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "rideRequestId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "riderId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "driverId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "cancelledBy": { "type": "string", "enum": ["rider", "driver", "system"] },
+            "cancelledAt": { "$ref": "../common.schema.json#/$defs/Timestamp" },
+            "reason": { "type": "string", "minLength": 1, "maxLength": 1000 },
+            "cancellationFee": { "$ref": "../common.schema.json#/$defs/Money" }
+          }
+        }
+      }
+    }
+  ]
+}

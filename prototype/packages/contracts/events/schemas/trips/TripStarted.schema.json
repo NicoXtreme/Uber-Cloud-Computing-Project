@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uber-prototype.local/contracts/events/trips/TripStarted.schema.json",
+  "title": "TripStarted Event",
+  "allOf": [
+    { "$ref": "../envelope.schema.json" },
+    {
+      "type": "object",
+      "properties": {
+        "eventType": { "const": "TripStarted" },
+        "producer": { "const": "svc-04" },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tripId", "rideRequestId", "riderId", "driverId", "startedAt", "pickup"],
+          "properties": {
+            "tripId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "rideRequestId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "riderId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "driverId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "startedAt": { "$ref": "../common.schema.json#/$defs/Timestamp" },
+            "pickup": { "$ref": "../common.schema.json#/$defs/Coordinate" }
+          }
+        }
+      }
+    }
+  ]
+}

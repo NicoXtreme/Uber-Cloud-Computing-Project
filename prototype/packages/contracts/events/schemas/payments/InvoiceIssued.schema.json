@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uber-prototype.local/contracts/events/payments/InvoiceIssued.schema.json",
+  "title": "InvoiceIssued Event",
+  "allOf": [
+    { "$ref": "../envelope.schema.json" },
+    {
+      "type": "object",
+      "properties": {
+        "eventType": { "const": "InvoiceIssued" },
+        "producer": { "const": "svc-06" },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["invoiceId", "tripId", "riderId", "total", "issuedAt"],
+          "properties": {
+            "invoiceId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "tripId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "riderId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "total": { "$ref": "../common.schema.json#/$defs/Money" },
+            "issuedAt": { "$ref": "../common.schema.json#/$defs/Timestamp" }
+          }
+        }
+      }
+    }
+  ]
+}

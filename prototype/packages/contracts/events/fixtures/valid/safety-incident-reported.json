@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "1.0",
+  "eventId": "evt_safety_rep_001",
+  "eventType": "SafetyIncidentReported",
+  "occurredAt": "2026-11-25T14:30:00Z",
+  "producer": "svc-07",
+  "correlationId": "demo-safety-001",
+  "payload": {
+    "incidentId": "inc_001",
+    "tripId": "trip_001",
+    "reporterId": "rider_001",
+    "reporterRole": "rider",
+    "subjectUserId": "driver_001",
+    "severity": "critical",
+    "category": "unsafe_driving",
+    "description": "Driver ran a red light during the trip.",
+    "reportedAt": "2026-11-25T14:30:00Z"
+  }
+}

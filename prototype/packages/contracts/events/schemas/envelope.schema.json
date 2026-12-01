@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uber-prototype.local/contracts/events/envelope.schema.json",
+  "title": "Versioned Event Envelope",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "eventId",
+    "eventType",
+    "occurredAt",
+    "producer",
+    "correlationId",
+    "payload"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "$ref": "common.schema.json#/$defs/SchemaVersion"
+    },
+    "eventId": {
+      "$ref": "common.schema.json#/$defs/EventId"
+    },
+    "eventType": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Za-z0-9]+$",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "occurredAt": {
+      "$ref": "common.schema.json#/$defs/Timestamp"
+    },
+    "producer": {
+      "$ref": "common.schema.json#/$defs/ProducerService"
+    },
+    "correlationId": {
+      "$ref": "common.schema.json#/$defs/TraceId"
+    },
+    "causationId": {
+      "$ref": "common.schema.json#/$defs/EventId"
+    },
+    "idempotencyKey": {
+      "$ref": "common.schema.json#/$defs/TraceId"
+    },
+    "payload": {
+      "type": "object"
+    }
+  }
+}

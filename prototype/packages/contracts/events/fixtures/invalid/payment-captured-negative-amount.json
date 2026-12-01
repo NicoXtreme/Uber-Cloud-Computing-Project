@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "1.0",
+  "eventId": "evt_pay_cap_bad_001",
+  "eventType": "PaymentCaptured",
+  "occurredAt": "2026-11-25T14:25:05Z",
+  "producer": "svc-06",
+  "correlationId": "demo-ride-001",
+  "payload": {
+    "paymentId": "payment_001",
+    "tripId": "trip_001",
+    "riderId": "rider_001",
+    "driverId": "driver_001",
+    "amount": {
+      "amountMinor": -500,
+      "currency": "COP"
+    },
+    "paymentMethod": "card",
+    "capturedAt": "2026-11-25T14:25:05Z"
+  }
+}

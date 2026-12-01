@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uber-prototype.local/contracts/events/common.schema.json",
+  "title": "Shared Event Contract Primitives",
+  "$defs": {
+    "SchemaVersion": {
+      "type": "string",
+      "const": "1.0",
+      "description": "Major.minor contract version for the event envelope and payload."
+    },
+    "ResourceId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "TraceId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9._-]+$"
+    },
+    "EventId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9._-]+$"
+    },
+    "Timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "ProducerService": {
+      "type": "string",
+      "enum": [
+        "svc-01",
+        "svc-02",
+        "svc-03",
+        "svc-04",
+        "svc-05",
+        "svc-06",
+        "svc-07",
+        "svc-08"
+      ]
+    },
+    "Coordinate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["latitude", "longitude"],
+      "properties": {
+        "latitude": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "longitude": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        }
+      }
+    },
+    "ServiceType": {
+      "type": "string",
+      "enum": ["standard", "premium", "xl"]
+    },
+    "Money": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["amountMinor", "currency"],
+      "properties": {
+        "amountMinor": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        }
+      }
+    },
+    "QuoteSnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["quoteId", "fare", "etaSeconds", "expiresAt"],
+      "properties": {
+        "quoteId": {
+          "$ref": "#/$defs/ResourceId"
+        },
+        "fare": {
+          "$ref": "#/$defs/Money"
+        },
+        "etaSeconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "expiresAt": {
+          "$ref": "#/$defs/Timestamp"
+        }
+      }
+    }
+  }
+}

@@ -7,7 +7,8 @@
   },
   "workspaces": [
     "apps/*",
-    "packages/*"
+    "packages/*",
+    "workers/*"
   ],
   "scripts": {
     "build": "tsc -b",
@@ -15,8 +16,11 @@
     "pretest": "npm run build",
     "test": "node --test",
     "validate:openapi": "npm run validate:openapi --workspace @uber-prototype/contracts",
+    "validate:events": "npm run validate:events --workspace @uber-prototype/contracts",
     "db:init": "node --env-file-if-exists=.env infra/local/databases.mjs init",
-    "db:verify": "node --env-file-if-exists=.env infra/local/databases.mjs verify"
+    "db:verify": "node --env-file-if-exists=.env infra/local/databases.mjs verify",
+    "mq:init": "node --env-file-if-exists=.env infra/local/elasticmq/bootstrap.mjs init",
+    "mq:verify": "npm run build --workspace @uber-prototype/contracts && node --env-file-if-exists=.env infra/local/elasticmq/bootstrap.mjs verify"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

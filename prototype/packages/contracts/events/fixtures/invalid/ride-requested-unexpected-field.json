@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "1.0",
+  "eventId": "evt_ride_req_bad_005",
+  "eventType": "RideRequested",
+  "occurredAt": "2026-11-25T14:01:00Z",
+  "producer": "svc-02",
+  "correlationId": "demo-ride-001",
+  "payload": {
+    "rideRequestId": "ride_001",
+    "riderId": "rider_001",
+    "pickup": { "latitude": 4.6097, "longitude": -74.0817 },
+    "destination": { "latitude": 4.6486, "longitude": -74.0628 },
+    "serviceType": "standard",
+    "quote": {
+      "quoteId": "quote_001",
+      "fare": { "amountMinor": 1870000, "currency": "COP" },
+      "etaSeconds": 420,
+      "expiresAt": "2026-11-25T14:05:00Z"
+    },
+    "requestedAt": "2026-11-25T14:01:00Z",
+    "unexpectedField": true
+  }
+}

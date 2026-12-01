@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.0",
+  "eventId": "evt_trip_cancel_001",
+  "eventType": "TripCancelled",
+  "occurredAt": "2026-11-25T14:06:00Z",
+  "producer": "svc-04",
+  "correlationId": "demo-ride-002",
+  "payload": {
+    "tripId": "trip_002",
+    "rideRequestId": "ride_002",
+    "riderId": "rider_002",
+    "driverId": "driver_002",
+    "cancelledBy": "rider",
+    "cancelledAt": "2026-11-25T14:06:00Z",
+    "reason": "Rider no-show timeout",
+    "cancellationFee": {
+      "amountMinor": 500000,
+      "currency": "COP"
+    }
+  }
+}

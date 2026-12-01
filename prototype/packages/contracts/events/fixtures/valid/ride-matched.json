@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "1.0",
+  "eventId": "evt_ride_match_001",
+  "eventType": "RideMatched",
+  "occurredAt": "2026-11-25T14:02:00Z",
+  "producer": "svc-03",
+  "correlationId": "demo-ride-001",
+  "causationId": "evt_ride_req_001",
+  "payload": {
+    "rideRequestId": "ride_001",
+    "tripId": "trip_001",
+    "riderId": "rider_001",
+    "driverId": "driver_001",
+    "offerId": "offer_001",
+    "matchedAt": "2026-11-25T14:02:00Z",
+    "estimatedPickupSeconds": 180,
+    "authorizedQuoteId": "quote_001"
+  }
+}

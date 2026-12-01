@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "1.0",
+  "eventId": "evt_safety_bad_001",
+  "eventType": "SafetyIncidentReported",
+  "occurredAt": "2026-11-25T14:30:00Z",
+  "producer": "svc-07",
+  "correlationId": "demo-safety-001",
+  "payload": {
+    "incidentId": "inc_001",
+    "tripId": "trip_001",
+    "reporterId": "rider_001",
+    "reporterRole": "rider",
+    "severity": "extreme",
+    "category": "unsafe_driving",
+    "description": "Invalid severity enum.",
+    "reportedAt": "2026-11-25T14:30:00Z"
+  }
+}

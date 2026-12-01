@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "1.0",
+  "eventId": "evt_drv_susp_001",
+  "eventType": "DriverSuspended",
+  "occurredAt": "2026-11-25T14:31:00Z",
+  "producer": "svc-01",
+  "correlationId": "demo-safety-001",
+  "causationId": "evt_safety_rep_001",
+  "payload": {
+    "driverId": "driver_001",
+    "reason": "Suspended pending investigation of critical safety incident.",
+    "incidentId": "inc_001",
+    "suspendedAt": "2026-11-25T14:31:00Z"
+  }
+}

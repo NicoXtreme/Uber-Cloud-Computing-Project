@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uber-prototype.local/contracts/events/payments/PayoutScheduled.schema.json",
+  "title": "PayoutScheduled Event",
+  "allOf": [
+    { "$ref": "../envelope.schema.json" },
+    {
+      "type": "object",
+      "properties": {
+        "eventType": { "const": "PayoutScheduled" },
+        "producer": { "const": "svc-06" },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["payoutId", "driverId", "amount", "scheduledFor"],
+          "properties": {
+            "payoutId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "driverId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "tripId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "amount": { "$ref": "../common.schema.json#/$defs/Money" },
+            "scheduledFor": { "$ref": "../common.schema.json#/$defs/Timestamp" }
+          }
+        }
+      }
+    }
+  ]
+}
