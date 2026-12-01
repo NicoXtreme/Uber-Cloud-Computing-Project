@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DeleteCommand, GetCommand } from '@aws-sdk/lib-dynamodb';
+import express from 'express';
 import { createApp } from '../dist/app.js';
 import { createRideRequestDocumentClient } from '../dist/infrastructure/dynamodb.js';
 import { DynamoDbRideRequestRepository, rideRequestTable } from '../dist/infrastructure/dynamodb-ride-request-repository.js';
+import { createPricingHttpClient } from '../dist/infrastructure/pricing-http-client.js';
 import {
   assertContractResponse, creation, getTestQuote, listen, lookup, post, rideInput,
   rideRequestsPath, riderHeaders, verifyTestBearer,
@@ -24,14 +26,17 @@ test('POST persists a ride in DynamoDB Local and GET returns it only to the ride
 
   const correlationId = 'http-integration-001';
   const quote = await getTestQuote();
+  const pricing = express();
+  pricing.get('/v1/estimates', (request, response) => {
+    assert.equal(request.get('X-Correlation-ID'), correlationId);
+    const { id: quoteId, ...details } = quote;
+    response.json({ quoteId, ...details });
+  });
+  const pricingOrigin = await listen(t, pricing);
   const writerOrigin = await listen(t, createApp({
     repository: new DynamoDbRideRequestRepository(client),
     verifyBearerToken: verifyTestBearer,
-    getQuote: async (input, correlation) => {
-      assert.deepEqual(input, rideInput);
-      assert.equal(correlation, correlationId);
-      return quote;
-    },
+    getQuote: createPricingHttpClient({ baseUrl: pricingOrigin }),
   }));
   const response = await post(writerOrigin, rideInput, {
     'X-Correlation-ID': correlationId,
