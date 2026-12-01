@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { once } from 'node:events';
 import { loadContract, validatePayload } from '../../../packages/contracts/scripts/openapi.mjs';
 import { TripRatingRepositoryError } from '../dist/domain/rating-repository.js';
 
 export const ratingPath = '/v1/trips';
-export const submitRating = (await loadContract('svc-07')).paths[`${ratingPath}/{tripId}/ratings`].post;
+const contract = await loadContract('svc-07');
+export const submitRating = contract.paths[`${ratingPath}/{tripId}/ratings`].post;
+export const ratingHistory = contract.paths['/v1/users/{userId}/ratings'].get;
+export const ratingSummary = contract.paths['/v1/users/{userId}/rating-summary'].get;
 
 const principals = new Map([
   ['rider-token', { subject: 'rider_001', role: 'rider' }],
@@ -28,6 +32,7 @@ export const completedTrip = (tripId = 'trip_001') => ({
 
 export function createMemoryTripRatingRepository() {
   const ratings = new Map();
+  const allRatings = [];
   return {
     async create(rating) {
       const key = `${rating.tripId}:${rating.authorId}`;
@@ -35,10 +40,35 @@ export function createMemoryTripRatingRepository() {
         throw new TripRatingRepositoryError('conflict', 'This participant already rated the trip.');
       }
       ratings.set(key, rating);
+      allRatings.push(rating);
       return rating;
     },
     get(tripId, authorId) {
       return ratings.get(`${tripId}:${authorId}`) ?? null;
+    },
+    async listByRecipient(userId, { limit, cursor }) {
+      const start = cursor === undefined
+        ? 0
+        : JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')).offset;
+      const entries = allRatings
+        .filter((rating) => rating.recipientId === userId)
+        .sort((left, right) => right.createdAt.localeCompare(left.createdAt) || right.id.localeCompare(left.id));
+      const page = entries.slice(start, start + limit);
+      const next = start + page.length;
+      return {
+        items: page.map(({ id, tripId, score, comment, createdAt }) => ({
+          id, tripId, score, ...(comment === undefined ? {} : { comment }), createdAt,
+        })),
+        nextCursor: next < entries.length ? Buffer.from(JSON.stringify({ offset: next })).toString('base64url') : null,
+      };
+    },
+    async summaryByRecipient(userId) {
+      const values = allRatings.filter((rating) => rating.recipientId === userId);
+      return {
+        userId,
+        average: values.length === 0 ? null : values.reduce((sum, rating) => sum + rating.score, 0) / values.length,
+        count: values.length,
+      };
     },
   };
 }
@@ -59,9 +89,13 @@ export function requestJson(origin, path, { headers = {}, body } = {}) {
   });
 }
 
-export async function assertContractResponse(response, status) {
+export function requestGet(origin, path, { headers = {} } = {}) {
+  return globalThis.fetch(`${origin}${path}`, { method: 'GET', headers, redirect: 'error' });
+}
+
+export async function assertContractResponse(response, status, operation = submitRating) {
   assert.equal(response.status, status);
-  const contractResponse = submitRating.responses[status];
+  const contractResponse = operation.responses[status];
   assert.ok(contractResponse, `Expected an OpenAPI response for status ${status}`);
   assert.match(response.headers.get('content-type'), /^application\/json\b/);
   for (const [name, header] of Object.entries(contractResponse.headers ?? {})) {

@@ -88,9 +88,38 @@ notification_index() {
   printf 'svc-08-notifications: ACTIVE, recipient-history index verified.\n'
 }
 
+describe_rating_index() {
+  dynamodb describe-table --table-name svc-07-feedback-safety --output text --query \
+    "Table.GlobalSecondaryIndexes[?IndexName=='recipient-history'] | [0].[IndexStatus, KeySchema[?KeyType=='HASH'].AttributeName | [0], KeySchema[?KeyType=='RANGE'].AttributeName | [0], Projection.ProjectionType]"
+}
+
+rating_index() {
+  actual=$(describe_rating_index)
+  if [ "$actual" = None ] && [ "$action" = init ]; then
+    dynamodb update-table --table-name svc-07-feedback-safety \
+      --attribute-definitions AttributeName=recipient_id,AttributeType=S AttributeName=history_key,AttributeType=S \
+      --global-secondary-index-updates '[{"Create":{"IndexName":"recipient-history","KeySchema":[{"AttributeName":"recipient_id","KeyType":"HASH"},{"AttributeName":"history_key","KeyType":"RANGE"}],"Projection":{"ProjectionType":"ALL"}}}]' >/dev/null
+    for attempt in $(seq 1 30); do
+      actual=$(describe_rating_index)
+      case "$actual" in ACTIVE*) break ;; esac
+      sleep 1
+    done
+  fi
+
+  expected=$(printf 'ACTIVE\trecipient_id\thistory_key\tALL')
+  types=$(dynamodb describe-table --table-name svc-07-feedback-safety --output text --query \
+    "Table.[AttributeDefinitions[?AttributeName=='recipient_id'].AttributeType | [0], AttributeDefinitions[?AttributeName=='history_key'].AttributeType | [0]]")
+  if [ "$actual" != "$expected" ] || [ "$types" != "$(printf 'S\tS')" ]; then
+    printf 'svc-07-feedback-safety: recipient-history index is missing, inactive or incompatible.\n' >&2
+    return 1
+  fi
+  printf 'svc-07-feedback-safety: ACTIVE, recipient-history index verified.\n'
+}
+
 table svc-02-ride-requests request_id
 table svc-04-trips trip_id
 table svc-04-trip-telemetry trip_id timestamp
 table svc-07-feedback-safety record_id
 table svc-08-notifications notification_id
 notification_index
+rating_index

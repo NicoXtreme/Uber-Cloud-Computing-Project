@@ -32,7 +32,7 @@ const errors = {
 type StatusCode = keyof typeof errors;
 type ErrorDetail = Readonly<{
   path: string;
-  location: 'body' | 'path' | 'header';
+  location: 'body' | 'path' | 'query' | 'header';
   code: string;
   message: string;
 }>;
@@ -98,6 +98,57 @@ function readInput(body: unknown): RatingInput {
   };
 }
 
+function readUserId(value: unknown): string {
+  try {
+    return resourceId(value, 'userId');
+  } catch {
+    throw new RatingHttpError(400, [{
+      path: 'userId',
+      location: 'path',
+      code: 'INVALID_VALUE',
+      message: 'A valid user identifier is required.',
+    }]);
+  }
+}
+
+function readHistoryOptions(query: Record<string, unknown>): Readonly<{ limit: number; cursor?: string }> {
+  const unexpected = Object.keys(query).find((key) => key !== 'limit' && key !== 'cursor');
+  if (unexpected !== undefined) {
+    throw new RatingHttpError(400, [{
+      path: unexpected,
+      location: 'query',
+      code: 'UNEXPECTED_PARAMETER',
+      message: 'This query parameter is not accepted.',
+    }]);
+  }
+  const rawLimit = query.limit;
+  const limit = rawLimit === undefined
+    ? 20
+    : typeof rawLimit === 'string' && /^\d+$/.test(rawLimit)
+      ? Number(rawLimit)
+      : Number.NaN;
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+    throw new RatingHttpError(400, [{
+      path: 'limit',
+      location: 'query',
+      code: 'INVALID_VALUE',
+      message: 'The limit must be an integer between 1 and 100.',
+    }]);
+  }
+  const cursor = query.cursor;
+  if (cursor === undefined) return { limit };
+  if (typeof cursor !== 'string' || cursor.length < 1 || cursor.length > 2048 ||
+      !/^[A-Za-z0-9_-]+$/.test(cursor)) {
+    throw new RatingHttpError(400, [{
+      path: 'cursor',
+      location: 'query',
+      code: 'INVALID_VALUE',
+      message: 'The cursor must be a valid opaque history cursor.',
+    }]);
+  }
+  return { limit, cursor };
+}
+
 function sendError(error: unknown, _request: Request, response: RatingResponse, next: NextFunction): void {
   if (response.headersSent) {
     next(error);
@@ -118,7 +169,7 @@ function sendError(error: unknown, _request: Request, response: RatingResponse, 
   } else if (error instanceof RatingDomainError) {
     status = error.code === 'invalid' ? 422 : error.code === 'ineligible' ? 403 : 409;
   } else if (error instanceof TripRatingRepositoryError) {
-    status = error.code === 'conflict' ? 409 : 500;
+    status = error.code === 'conflict' ? 409 : error.code === 'invalid_cursor' ? 400 : 500;
   } else if (error instanceof TripLookupError) {
     status = error.code === 'not_found' ? 404 : 503;
   }
@@ -181,7 +232,7 @@ export function createRatingRouter({ ratings, getTrip, verifyBearerToken }: Rati
   }
 
   router.post(
-    '/:tripId/ratings',
+    '/trips/:tripId/ratings',
     authorize,
     (request: Request, _response: Response, next: NextFunction) => {
       if (!request.is('application/json')) {
@@ -214,6 +265,26 @@ export function createRatingRouter({ ratings, getTrip, verifyBearerToken }: Rati
       );
       const created = await ratings.create(rating);
       response.status(201).json({ id: created.id, tripId: created.tripId, score: created.score });
+    },
+  );
+
+  router.get(
+    '/users/:userId/rating-summary',
+    authorize,
+    async (request: Request<{ userId: string }>, response: RatingResponse) => {
+      const userId = readUserId(request.params.userId);
+      response.status(200).json(await ratings.summaryByRecipient(userId));
+    },
+  );
+
+  router.get(
+    '/users/:userId/ratings',
+    authorize,
+    async (request: Request<{ userId: string }>, response: RatingResponse) => {
+      const userId = readUserId(request.params.userId);
+      if (userId !== response.locals.principal.subject) throw new RatingHttpError(404);
+      const { items, nextCursor } = await ratings.listByRecipient(userId, readHistoryOptions(request.query));
+      response.status(200).json({ items, page: { nextCursor } });
     },
   );
 
