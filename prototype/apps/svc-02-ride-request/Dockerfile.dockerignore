@@ -9,3 +9,4 @@
 !apps/svc-02-ride-request/tsconfig.json
 !apps/svc-02-ride-request/src/
 !apps/svc-02-ride-request/src/**
+**/.env*

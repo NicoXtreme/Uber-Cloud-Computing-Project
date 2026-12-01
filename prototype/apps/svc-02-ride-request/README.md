@@ -48,6 +48,12 @@ Both operations return request and correlation IDs. Malformed requests return `4
 
 The default server rejects protected calls with `401` until a trusted bearer verifier is wired into the app. Identity comes from the verifier and can never be supplied through a request body or an identity header. The app also requires an injected quote provider for creation. The tests inject both dependencies in code and use real DynamoDB Local for the HTTP round trip. There is no environment switch for test identities or quotes.
 
+### Pricing HTTP adapter
+
+`createPricingHttpClient` implements the existing `getQuote` dependency for SVC-05 `GET /v1/estimates`. Set `SVC_02_PRICING_BASE_URL` to a trusted service origin without a path or credentials and `SVC_02_PRICING_TIMEOUT_MS` to a whole number from 1 to 30000. Defaults are `http://127.0.0.1:3005` and 2000 milliseconds for host execution. A future deployment can supply the internal Docker DNS origin, such as `http://svc-05:3005`, through the container environment.
+
+The adapter forwards the correlation ID, preserves fare minor units as safe integers, and rejects expired or invalid quotes. It bounds the request and response read with a timeout, with no automatic retries or redirects. The caller can inject a trusted service Bearer token once the estimate audience and policy are available. Rider tokens are not forwarded. The default app leaves the adapter unwired until live Pricing integration in #49. When an injected adapter fails, ride creation returns the existing sanitized `503` and leaves DynamoDB untouched.
+
 ### Confirmation and cancellation
 
 - `POST /v1/ride-requests/{id}/confirm` requires `Idempotency-Key` and the current, unexpired `quoteId`. It moves an owned request from `pending_confirmation` to `searching` and returns `200`. The key is scoped to the rider and the target request's confirmation. Reusing it with the same quote replays the original response, even if the current state changes. Reusing it with a different quote returns `409 IDEMPOTENCY_KEY_REUSED`. An outdated or expired quote returns `409 QUOTE_CHANGED`.
