@@ -9,6 +9,23 @@ The domain model owns a ride request, its rider identifier, pickup and destinati
 
 ## Local configuration and tests
 
+From `prototype/`, initialize and check the packaged service:
+
+```sh
+docker compose --profile minimal config -q
+docker compose --profile full config -q
+docker compose build svc-02
+docker compose --profile minimal up -d --wait
+npm run db:init -- compose dynamodb
+npm run db:verify -- compose dynamodb
+docker compose --profile minimal ps
+```
+
+Use `--profile full` for the same SVC-02 image alongside the full infrastructure. It runs as the unprivileged Node user and shuts down on SIGTERM or SIGINT, allowing up to five seconds for outstanding requests. Only Traefik publishes an API port. See the [gateway guide](../../infra/local/traefik/README.md) for its smoke test.
+
+- `/health/live` returns `200` while the process serves HTTP. Docker checks this endpoint so a temporary DynamoDB outage leaves the process running.
+- `/health/ready` returns `200` once the local ride request table is active and `503` while it is missing or unavailable. Traefik checks this endpoint over the Docker network. Both health endpoints stay private.
+
 The endpoint defaults to `http://127.0.0.1:8000`. Set `SVC_02_DYNAMODB_ENDPOINT` in `prototype/.env` or the environment to use another local port. The client also accepts `localhost`, `[::1]`, `d4-dynamodb` and `dynamodb-local` as local hosts. It uses fixed dummy credentials and bounded network timeouts.
 
 Start DynamoDB Local as shown in the [local database guide](../../infra/local/README.md). From `prototype/`, run:

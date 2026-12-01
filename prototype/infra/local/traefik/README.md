@@ -4,6 +4,7 @@ Traefik is available in the `minimal` and `full` Compose profiles. Run from `pro
 
 ```sh
 docker compose --profile minimal up --build -d --wait
+npm run db:init -- compose dynamodb
 node --env-file-if-exists=.env --test infra/local/traefik/smoke.mjs
 docker compose --profile minimal ps
 ```
@@ -27,4 +28,4 @@ The file provider contains the allowlist. The gateway publishes one loopback por
 
 Traefik passes `X-Correlation-ID` through. SVC-02 validates it or assigns one when absent, and generates its own request ID. The gateway discards the configured client identity headers and leaves Bearer verification to the service. SVC-02 returns `401` until a trusted verifier is wired in. The smoke test deliberately exercises that behavior. This stack uses plain local HTTP.
 
-The SVC-02 build is a small workspace-only development image used to verify gateway routing. The service packaging and broader service verification remain in issue #12. Queue topology, workers and other services are outside this setup.
+SVC-02 uses a workspace-only production image. After initializing DynamoDB, allow up to one Traefik healthcheck interval (five seconds) for routing to resume. While SVC-02 is unready, Traefik returns `503` on its public routes. See the [service guide](../../../apps/svc-02-ride-request/README.md) for health and integration checks.
