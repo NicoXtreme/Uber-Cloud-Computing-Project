@@ -3,14 +3,16 @@ import type { NextFunction, Request } from 'express';
 import { resourceId } from '../domain/trip.js';
 import type { TripState, TripTransition } from '../domain/trip.js';
 import type { TripRepository } from '../domain/trip-repository.js';
+import type { TripTelemetryRepository } from '../domain/trip-telemetry-repository.js';
 import { addTripTrace, sendTripError, TripHttpError } from './trip-errors.js';
 import type { TripResponse, VerifiedPrincipal } from './trip-errors.js';
-import { readCancellation, readDestinationUpdate, readTripId } from './trip-input.js';
+import { readCancellation, readDestinationUpdate, readRouteOptions, readTripId, readTripLocation } from './trip-input.js';
 
 export const tripsPath = '/v1/trips';
 
 export type TripRoutesDependencies = Readonly<{
   repository: Pick<TripRepository, 'findById' | 'transition'>;
+  telemetryRepository: TripTelemetryRepository;
   verifyBearerToken?: (token: string) => Promise<VerifiedPrincipal | null>;
 }>;
 
@@ -30,7 +32,7 @@ function isOwnedByPrincipal(trip: TripState, principal: VerifiedPrincipal): bool
   return false;
 }
 
-export function createTripRouter({ repository, verifyBearerToken }: TripRoutesDependencies): Router {
+export function createTripRouter({ repository, telemetryRepository, verifyBearerToken }: TripRoutesDependencies): Router {
   const router = Router();
   const parseJson = json({ limit: '16kb', strict: false });
 
@@ -87,6 +89,43 @@ export function createTripRouter({ repository, verifyBearerToken }: TripRoutesDe
     const trip = await loadOwnedTrip(tripId, response.locals.principal);
     response.status(200).json(serialize(trip));
   });
+
+  router.post(
+    '/:tripId/locations',
+    requireDriver,
+    requireJson,
+    parseJson,
+    async (request: Request<{ tripId: string }>, response: TripResponse) => {
+      const tripId = readTripId(request.params.tripId);
+      const trip = await loadOwnedTrip(tripId, response.locals.principal);
+      const location = readTripLocation(request.body);
+      await telemetryRepository.record(trip.id, location);
+      response.status(204).end();
+    },
+  );
+
+  router.get(
+    '/:tripId/location',
+    requireRole('rider', 'driver'),
+    async (request: Request<{ tripId: string }>, response: TripResponse) => {
+      const tripId = readTripId(request.params.tripId);
+      const trip = await loadOwnedTrip(tripId, response.locals.principal);
+      const location = await telemetryRepository.latest(trip.id);
+      if (!location) throw new TripHttpError(404);
+      response.status(200).json(location);
+    },
+  );
+
+  router.get(
+    '/:tripId/route',
+    requireRole('rider', 'driver'),
+    async (request: Request<{ tripId: string }>, response: TripResponse) => {
+      const tripId = readTripId(request.params.tripId);
+      const trip = await loadOwnedTrip(tripId, response.locals.principal);
+      const { items, nextCursor } = await telemetryRepository.route(trip.id, readRouteOptions(request.query));
+      response.status(200).json({ items, page: { nextCursor } });
+    },
+  );
 
   router.post(
     '/:tripId/pickup-confirmation',

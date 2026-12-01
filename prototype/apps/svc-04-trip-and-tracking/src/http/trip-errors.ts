@@ -24,7 +24,7 @@ export type TripResponse = Response<
 
 type ErrorDetail = Readonly<{
   path: string;
-  location: 'body' | 'path' | 'header';
+  location: 'body' | 'path' | 'query' | 'header';
   code: string;
   message: string;
 }>;
@@ -97,6 +97,9 @@ function classify(error: unknown, storageFailureStatus: 500 | 503): TripHttpErro
   }
   if (error instanceof TripDomainError && error.code === 'invalid_transition') {
     return new TripHttpError(409);
+  }
+  if (error instanceof TripDomainError && error.code === 'invalid_trip') {
+    return new TripHttpError(400);
   }
   if (error instanceof TripRepositoryError) {
     switch (error.code) {

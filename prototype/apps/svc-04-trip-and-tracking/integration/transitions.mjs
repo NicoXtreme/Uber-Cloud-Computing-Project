@@ -5,6 +5,7 @@ import { DeleteCommand, GetCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb'
 import { createApp } from '../dist/app.js';
 import { createTripDocumentClient, tripTable } from '../dist/infrastructure/dynamodb.js';
 import { DynamoDbTripRepository } from '../dist/infrastructure/dynamodb-trip-repository.js';
+import { DynamoDbTripTelemetryRepository } from '../dist/infrastructure/dynamodb-trip-telemetry-repository.js';
 import {
   assertContractResponse, cancellation, completion, destinationChange, driverHeaders, listen,
   lookup, pickupConfirmation, requestJson, riderHeaders, tripsPath, verifyTestBearer,
@@ -26,13 +27,17 @@ async function setup(t) {
   return { id, client, repository };
 }
 
-function serve(t, repository) {
-  return listen(t, createApp({ repository, verifyBearerToken: verifyTestBearer }));
+function serve(t, repository, client) {
+  return listen(t, createApp({
+    repository,
+    telemetryRepository: new DynamoDbTripTelemetryRepository(client),
+    verifyBearerToken: verifyTestBearer,
+  }));
 }
 
 test('HTTP trip lifecycle persists transitions across service instances in DynamoDB Local', { timeout: 15000 }, async (t) => {
   const { id, client, repository } = await setup(t);
-  const firstOrigin = await serve(t, repository);
+  const firstOrigin = await serve(t, repository, client);
   const basePath = `${tripsPath}/${id}`;
 
   const started = await assertContractResponse(
@@ -56,7 +61,7 @@ test('HTTP trip lifecycle persists transitions across service instances in Dynam
 
   const secondClient = createTripDocumentClient();
   t.after(() => secondClient.destroy());
-  const secondOrigin = await serve(t, new DynamoDbTripRepository(secondClient));
+  const secondOrigin = await serve(t, new DynamoDbTripRepository(secondClient), secondClient);
 
   const completed = await assertContractResponse(
     await requestJson(secondOrigin, 'POST', `${basePath}/complete`, { headers: driverHeaders }),
@@ -108,7 +113,7 @@ function gateUpdates(client) {
 
 test('simultaneous HTTP pickup confirmation and cancellation commit only one state', { timeout: 15000 }, async (t) => {
   const { id, client, repository } = await setup(t);
-  const origin = await serve(t, new DynamoDbTripRepository(gateUpdates(client)));
+  const origin = await serve(t, new DynamoDbTripRepository(gateUpdates(client)), client);
   const basePath = `${tripsPath}/${id}`;
 
   const [pickupRes, cancelRes] = await Promise.all([
