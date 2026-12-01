@@ -82,7 +82,7 @@ export function createRideRequestRouter({ repository, verifyBearerToken, getQuot
     const key = readIdempotencyKey(request.get('Idempotency-Key'));
     const quoteId = readConfirmation(request.body);
     response.locals.storageFailureStatus = 503;
-    const stored = await repository.confirm(id, response.locals.riderId, quoteId, key);
+    const stored = await repository.confirm(id, response.locals.riderId, quoteId, key, response.locals.trace.correlationId);
     response.status(200).json(serialize(stored));
   });
 

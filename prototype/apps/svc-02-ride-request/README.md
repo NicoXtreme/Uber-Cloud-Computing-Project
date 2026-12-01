@@ -60,4 +60,17 @@ The adapter forwards the correlation ID, preserves fare minor units as safe inte
 - `POST /v1/ride-requests/{id}/cancel` moves an owned request from `pending_confirmation` or `searching` to `cancelled` and returns `200`. The optional reason stays internal. Cancellation in any other state and competing updates return `409 CONFLICT`.
 - Both endpoints return `404` for a missing or privately owned request and `401` when authentication is unavailable. Storage failures follow the existing responses, `503` for confirmation and `500` for cancellation.
 
-The state, revision and confirmation receipt are committed in one conditional DynamoDB update. GET always returns the current state. Confirmation replay returns the original successful snapshot with fresh tracing headers. A retry with the same key can recover the original result when a response was lost. Event delivery is outside this implementation.
+The state, revision, confirmation receipt and pending `RideRequested` event are committed in one conditional DynamoDB update. GET always returns the current state. Confirmation replay returns the original successful snapshot with fresh tracing headers and preserves the original event.
+
+### Local outbox publisher
+
+After starting and initializing DynamoDB Local and ElasticMQ, run from `prototype/`:
+
+```sh
+npm run build
+node --env-file-if-exists=.env apps/svc-02-ride-request/scripts/publish-outbox.mjs
+```
+
+The publisher uses the existing DynamoDB and `SQS_ENDPOINT` settings. It marks the event as published only after all subscriber queues acknowledge receipt. A failed fan-out stays pending and retries with the same event and correlation IDs. A crash after sending but before the outbox update can result in duplicate messages. Consumers must deduplicate.
+
+The local prototype scans the table in pages of 50. A production deployment should use an indexed outbox or a change stream and a durable broker.

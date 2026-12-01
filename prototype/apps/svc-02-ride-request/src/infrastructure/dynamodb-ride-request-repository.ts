@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import { RideRequestRepositoryError } from '../domain/ride-request-repository.js';
@@ -11,7 +12,19 @@ export const rideRequestTable = 'svc-02-ride-requests';
 
 type ConfirmationReceipt = Readonly<{ key: string; response: RideRequest }>;
 type StoredRide = Readonly<{ request: RideRequest; receipt?: ConfirmationReceipt }>;
-type TransitionAttributes = Readonly<{ confirmationReceipt?: ConfirmationReceipt; cancellationReason?: string }>;
+function rideRequested(ride: RideRequest, correlationId: string) {
+  const { id: requestId, riderId, pickup, destination, serviceType, quote, updatedAt } = ride;
+  return {
+    version: 1, type: 'RideRequested', source: 'svc-02', eventId: randomUUID(), correlationId,
+    occurredAt: updatedAt, data: { requestId, riderId, pickup, destination, serviceType, quote },
+  };
+}
+
+type TransitionAttributes = Readonly<{
+  confirmationReceipt?: ConfirmationReceipt;
+  cancellationReason?: string;
+  outboxEvent?: ReturnType<typeof rideRequested>;
+}>;
 
 function replay(receipt: ConfirmationReceipt | undefined, key: string, quoteId: string): RideRequest | undefined {
   if (receipt?.key !== key) return undefined;
@@ -87,14 +100,17 @@ export class DynamoDbRideRequestRepository implements RideRequestRepository {
     return record;
   }
 
-  async confirm(id: string, riderId: string, quoteId: string, key: string): Promise<RideRequest> {
+  async confirm(id: string, riderId: string, quoteId: string, key: string, correlationId = randomUUID()): Promise<RideRequest> {
     const { request, receipt } = await this.findOwnedRecord(id, riderId);
     const previous = replay(receipt, key, quoteId);
     if (previous) return previous;
 
     const next = planTransition(request, { status: 'searching', quoteId });
     try {
-      return await this.saveTransition(request, next, { confirmationReceipt: { key, response: next } });
+      return await this.saveTransition(request, next, {
+        confirmationReceipt: { key, response: next },
+        outboxEvent: rideRequested(next, correlationId),
+      });
     } catch (error) {
       if (!(error instanceof RideRequestRepositoryError) || error.code !== 'conflict') throw error;
       const latest = await this.findOwnedRecord(id, riderId);
@@ -142,7 +158,7 @@ export class DynamoDbRideRequestRepository implements RideRequestRepository {
       ':updatedAt': next.updatedAt,
     };
     const optionalValues = { tripId: next.tripId, ...attributes };
-    const extraValues: Record<string, string | ConfirmationReceipt> = {};
+    const extraValues: Record<string, string | ConfirmationReceipt | ReturnType<typeof rideRequested>> = {};
     for (const [name, value] of Object.entries(optionalValues)) {
       if (value === undefined) continue;
       assignments.push(`${name} = :${name}`);
