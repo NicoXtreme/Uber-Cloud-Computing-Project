@@ -73,6 +73,8 @@ services:
   elasticmq:
     image: softwaremill/elasticmq-native:1.6.4
     profiles: [minimal, full]
+    volumes:
+      - ./infra/local/elasticmq/elasticmq.conf:/opt/elasticmq.conf:ro
     ports:
       - "127.0.0.1:${LOCAL_ELASTICMQ_PORT:-9324}:9324"
     networks: [local]
