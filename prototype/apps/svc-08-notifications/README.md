@@ -41,4 +41,12 @@ SVC-08 runs on the private backend network in the `full` profile. Compose uses `
 - `/health/live` reports process health. Docker uses it for its health check, so a temporary database outage leaves the process running.
 - `/health/ready` returns `200` when the DynamoDB table and recipient history index are active. It returns `503` before initialization or during a database outage. Compose's `--wait` checks liveness, so run the readiness check after database initialization.
 
-On SIGTERM or SIGINT, the server stops accepting new connections, allows up to five seconds for outstanding HTTP requests, then closes the DynamoDB client. This runtime exposes health endpoints only. Notification processing and delivery are tracked separately.
+On SIGTERM or SIGINT, the server stops accepting new connections, allows up to five seconds for outstanding HTTP requests, then closes the DynamoDB client.
+
+## Notification HTTP API
+
+The [SVC-08 OpenAPI contract](../../packages/contracts/openapi/svc-08.yaml) defines GET and PUT notification preferences and GET delivery history under `/v1/users/{userId}`. The app requires an injected trusted Bearer verifier and limits operations to the verified user's own ID. Attempts to access another user receive `404`. The packaged app has no verifier configured and returns `401` for protected operations. Integration tests inject a verifier into an isolated loopback server and use DynamoDB Local.
+
+GET preferences returns all channels disabled when there is no saved record. PUT replaces the three channel flags using the revision read by the server and a conditional write. If two writes race on the same revision, only one succeeds. The losing request receives the contract's generic `500` because the current PUT contract does not expose a conflict status. Clients can reload preferences before deciding whether to retry.
+
+History uses the recipient index and an opaque cursor scoped to the caller. The response contains only the documented public fields. Public gateway routing, notification processing and delivery are tracked separately.

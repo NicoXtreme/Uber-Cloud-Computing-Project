@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { createServer } from 'node:net';
 import process from 'node:process';
 import test from 'node:test';
 import { fileURLToPath, URL } from 'node:url';
 import { promisify } from 'node:util';
 import { DeleteCommand } from '@aws-sdk/lib-dynamodb';
+import { loadContract, validatePayload } from '../../../packages/contracts/scripts/openapi.mjs';
+import { app, createApp } from '../dist/app.js';
 import { defaultPreferences } from '../dist/domain/notifications.js';
 import { createNotificationDocumentClient, notificationTable } from '../dist/infrastructure/dynamodb.js';
 import { DynamoDbMessageLogRepository } from '../dist/infrastructure/message-log-repository.js';
@@ -120,4 +124,146 @@ test('preference defaults are owner-scoped and competing replacements preserve o
   assert.equal(winner.value.revision, 1);
   assert.deepEqual(await preferences.get(owner), winner.value);
   assert.deepEqual(await preferences.get(other), defaultPreferences(other));
+});
+
+async function http(t, dependencies, actor) {
+  const server = createApp(async () => true, {
+    ...dependencies,
+    verifyBearerToken: async (token) => token === 'integration-token' ? { userId: actor.recipientId } : null,
+  }).listen(0, '127.0.0.1');
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  await once(server, 'listening');
+  return (path, options = {}) => globalThis.fetch(`http://127.0.0.1:${server.address().port}${path}`, {
+    ...options,
+    headers: { Authorization: 'Bearer integration-token', 'X-Correlation-ID': 'notification-test', ...options.headers },
+  });
+}
+
+const contract = await loadContract('svc-08');
+const preferencesPath = '/v1/users/{userId}/notification-preferences';
+const historyPath = '/v1/users/{userId}/notifications';
+const forUser = (path, user) => path.replace('{userId}', user.recipientId);
+const replace = (body) => ({ method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+async function assertResponse(response, path, method, status) {
+  assert.equal(response.status, status);
+  const actual = await response.json();
+  const spec = contract.paths[path][method].responses[status];
+  for (const name of ['X-Request-ID', 'X-Correlation-ID']) {
+    assert.ok(validatePayload(spec.headers[name].schema, response.headers.get(name)).valid, name);
+  }
+  const { valid, errors } = validatePayload(spec.content['application/json'].schema, actual);
+  assert.ok(valid, JSON.stringify(errors));
+  if (status >= 400) {
+    assert.equal(actual.error.requestId, response.headers.get('X-Request-ID'));
+    assert.equal(actual.error.correlationId, response.headers.get('X-Correlation-ID'));
+  }
+  return actual;
+}
+
+test('HTTP preferences return defaults, persist replacements and reject invalid requests', async (t) => {
+  const data = setup(t);
+  const request = await http(t, data, data.owner);
+  const path = forUser(preferencesPath, data.owner);
+  const response = await request(path);
+  assert.equal(response.headers.get('X-Correlation-ID'), 'notification-test');
+  assert.deepEqual(await assertResponse(response, preferencesPath, 'get', 200), { email: false, sms: false, push: false });
+  assert.deepEqual(await assertResponse(await request(path, replace(emailOnly)), preferencesPath, 'put', 200), emailOnly);
+  assert.deepEqual(await assertResponse(await request(path), preferencesPath, 'get', 200), emailOnly);
+  assert.deepEqual(await assertResponse(await request(path, replace({ ...emailOnly, sms: true })), preferencesPath, 'put', 200),
+    { ...emailOnly, sms: true });
+  await assertResponse(await request(path, replace({ ...emailOnly, push: 'true' })), preferencesPath, 'put', 422);
+  await assertResponse(await request(path, replace({ email: true })), preferencesPath, 'put', 422);
+  await assertResponse(await request(path, { ...replace(emailOnly), body: '{' }), preferencesPath, 'put', 400);
+  await assertResponse(await request(forUser(preferencesPath, { recipientId: 'bad%2Fid' })), preferencesPath, 'get', 400);
+});
+
+test('HTTP history pages are scoped to the verified recipient and omit internal fields', async (t) => {
+  const data = setup(t);
+  const { owner, other, logs, id } = data;
+  await logs.create(owner, notificationInput(id('old')), new Date(createdAt));
+  await logs.create(owner, notificationInput(id('new')), new Date(deliveredAt));
+  await logs.create(other, notificationInput(id('foreign')), new Date(deliveredAt));
+  const request = await http(t, data, owner);
+  const otherRequest = await http(t, data, other);
+  const path = forUser(historyPath, owner);
+  const first = await assertResponse(await request(path + '?limit=1'), historyPath, 'get', 200);
+  assert.deepEqual(first.items, [{ id: first.items[0].id, channel: 'push', status: 'pending', createdAt: deliveredAt }]);
+  assert.ok(first.items[0].id.endsWith('-new'));
+  assert.ok(first.page.nextCursor);
+  const cursor = encodeURIComponent(first.page.nextCursor);
+  const last = await assertResponse(await request(path + '?limit=2&cursor=' + cursor), historyPath, 'get', 200);
+  assert.equal(last.items.length, 1);
+  assert.ok(last.items[0].id.endsWith('-old'));
+  assert.equal(last.page.nextCursor, null);
+  for (const query of ['limit=0', 'limit=101', 'limit=2.5', 'limit=1&limit=2', 'cursor=invalid']) {
+    await assertResponse(await request(path + '?' + query), historyPath, 'get', 400);
+  }
+  await assertResponse(await otherRequest(forUser(historyPath, other) + '?cursor=' + cursor), historyPath, 'get', 400);
+  await assertResponse(await otherRequest(path), historyPath, 'get', 404);
+  await assertResponse(await otherRequest(forUser(preferencesPath, owner), replace(emailOnly)), preferencesPath, 'put', 404);
+  const unverified = await request(path, { headers: { Authorization: 'Bearer unverified', 'X-User-ID': owner.recipientId } });
+  assert.equal(unverified.headers.get('WWW-Authenticate'), 'Bearer');
+  await assertResponse(unverified, historyPath, 'get', 401);
+});
+
+test('concurrent HTTP replacements from the same revision preserve exactly one write', async (t) => {
+  const data = setup(t);
+  const { owner, preferences } = data;
+  await preferences.save(owner, emailOnly, null);
+  let count = 0;
+  const { promise, resolve } = Promise.withResolvers();
+  const request = await http(t, {
+    ...data,
+    preferences: {
+      async get(access) {
+        const snapshot = await preferences.get(access);
+        if (++count === 2) resolve();
+        await promise;
+        return snapshot;
+      },
+      save: preferences.save.bind(preferences),
+    },
+  }, owner);
+  const path = forUser(preferencesPath, owner);
+  const replies = await Promise.all([
+    request(path, { ...replace({ ...emailOnly, sms: true }), signal: globalThis.AbortSignal.timeout(5000) }),
+    request(path, { ...replace({ ...emailOnly, push: true }), signal: globalThis.AbortSignal.timeout(5000) }),
+  ]);
+  assert.deepEqual(replies.map(({ status }) => status).sort(), [200, 500]);
+  const winner = await assertResponse(replies.find(({ status }) => status === 200), preferencesPath, 'put', 200);
+  const failure = await assertResponse(replies.find(({ status }) => status === 500), preferencesPath, 'put', 500);
+  assert.equal(failure.error.message, 'An unexpected error occurred.');
+  const { revision, updatedAt, userId, ...channels } = await preferences.get(owner);
+  assert.equal(revision, 1);
+  assert.equal(userId, owner.recipientId);
+  assert.ok(updatedAt);
+  assert.deepEqual(channels, winner);
+});
+
+test('HTTP storage errors are sanitized and the packaged app rejects unverified callers', async (t) => {
+  const socket = createServer((connection) => connection.destroy()).listen(0, '127.0.0.1');
+  t.after(() => new Promise((resolve) => socket.close(resolve)));
+  await once(socket, 'listening');
+  const client = createNotificationDocumentClient(`http://127.0.0.1:${socket.address().port}`);
+  t.after(() => client.destroy());
+  const owner = { recipientId: 'transport-test' };
+  const request = await http(t, {
+    preferences: new DynamoDbNotificationPreferencesRepository(client),
+    logs: new DynamoDbMessageLogRepository(client),
+  }, owner);
+  const path = forUser(preferencesPath, owner);
+  const failure = await assertResponse(await request(path), preferencesPath, 'get', 500);
+  assert.deepEqual(Object.keys(failure.error).sort(), ['code', 'correlationId', 'message', 'requestId', 'status']);
+  assert.equal(failure.error.message, 'An unexpected error occurred.');
+  await assertResponse(await request(path, replace(emailOnly)), preferencesPath, 'put', 500);
+  await assertResponse(await request(forUser(historyPath, owner)), historyPath, 'get', 500);
+
+  const server = app.listen(0, '127.0.0.1');
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  await once(server, 'listening');
+  const result = await globalThis.fetch(`http://127.0.0.1:${server.address().port}${path}`, {
+    headers: { Authorization: 'Bearer integration-token', 'X-User-ID': owner.recipientId },
+  });
+  await assertResponse(result, preferencesPath, 'get', 401);
 });
