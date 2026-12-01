@@ -1,0 +1,11 @@
+**
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!apps/
+!apps/svc-08-notifications/
+!apps/svc-08-notifications/package.json
+!apps/svc-08-notifications/tsconfig.json
+!apps/svc-08-notifications/src/
+!apps/svc-08-notifications/src/**
+**/.env*
