@@ -1,6 +1,7 @@
 import { resourceId } from '../domain/trip.js';
 import type { Coordinate } from '../domain/trip.js';
 import { TripHttpError } from './trip-errors.js';
+import type { TripLocation } from '../domain/trip-telemetry.js';
 
 function invalid(path: string, code: string, message: string): never {
   throw new TripHttpError(422, [{ path, location: 'body', code, message }]);
@@ -65,4 +66,64 @@ export function readDestinationUpdate(body: unknown): Coordinate {
     return invalid('/destination', 'REQUIRED_FIELD', 'A destination coordinate is required.');
   }
   return coordinate(destination, '/destination');
+}
+
+export function readTripLocation(body: unknown): TripLocation {
+  const { position, recordedAt } = object(body, '', ['position', 'recordedAt']);
+  if (position === undefined) {
+    return invalid('/position', 'REQUIRED_FIELD', 'A position coordinate is required.');
+  }
+  if (recordedAt === undefined) {
+    return invalid('/recordedAt', 'REQUIRED_FIELD', 'A recordedAt timestamp is required.');
+  }
+  const timestampPattern = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):([0-5]\d):([0-5]\d)(?:\.\d+)?(?:Z|[+-](?:0\d|1\d|2[0-3]):[0-5]\d)$/i;
+  if (typeof recordedAt !== 'string') {
+    return invalid('/recordedAt', 'INVALID_VALUE', 'A valid ISO 8601 timestamp with a timezone is required.');
+  }
+  const match = timestampPattern.exec(recordedAt);
+  if (
+    !match || !Number.isFinite(Date.parse(recordedAt)) ||
+    new Date(`${match[1]}-${match[2]}-${match[3]}T00:00:00Z`).toISOString().slice(0, 10) !==
+      `${match[1]}-${match[2]}-${match[3]}` || Number(match[4]) > 23
+  ) {
+    return invalid('/recordedAt', 'INVALID_VALUE', 'A valid ISO 8601 timestamp with a timezone is required.');
+  }
+  return { position: coordinate(position, '/position'), recordedAt };
+}
+
+export function readRouteOptions(query: Record<string, unknown>): Readonly<{ limit: number; cursor?: string }> {
+  const unknown = Object.keys(query).find((key) => key !== 'limit' && key !== 'cursor');
+  if (unknown !== undefined) {
+    throw new TripHttpError(400, [{
+      path: unknown,
+      location: 'query',
+      code: 'UNEXPECTED_PARAMETER',
+      message: 'This query parameter is not accepted.',
+    }]);
+  }
+
+  const rawLimit = query.limit;
+  const limit = rawLimit === undefined ? 20 : typeof rawLimit === 'string' && /^\d+$/.test(rawLimit)
+    ? Number(rawLimit)
+    : Number.NaN;
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+    throw new TripHttpError(400, [{
+      path: 'limit',
+      location: 'query',
+      code: 'INVALID_VALUE',
+      message: 'The limit must be an integer between 1 and 100.',
+    }]);
+  }
+
+  const cursor = query.cursor;
+  if (cursor === undefined) return { limit };
+  if (typeof cursor !== 'string' || cursor.length > 2048 || !/^[A-Za-z0-9_-]+$/.test(cursor)) {
+    throw new TripHttpError(400, [{
+      path: 'cursor',
+      location: 'query',
+      code: 'INVALID_VALUE',
+      message: 'The cursor must be a valid opaque route cursor.',
+    }]);
+  }
+  return { limit, cursor };
 }

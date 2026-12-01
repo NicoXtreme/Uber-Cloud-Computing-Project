@@ -3,8 +3,10 @@ import { createTripRouter, tripsPath } from './http/trip-routes.js';
 import type { TripRoutesDependencies } from './http/trip-routes.js';
 import { createTripDocumentClient } from './infrastructure/dynamodb.js';
 import { DynamoDbTripRepository } from './infrastructure/dynamodb-trip-repository.js';
+import { DynamoDbTripTelemetryRepository } from './infrastructure/dynamodb-trip-telemetry-repository.js';
 
 const health = { service: 'svc-04', status: 'ok' };
+const documentClient = createTripDocumentClient();
 
 export function createApp(dependencies: TripRoutesDependencies) {
   const app = express();
@@ -16,5 +18,6 @@ export function createApp(dependencies: TripRoutesDependencies) {
 }
 
 export const app = createApp({
-  repository: new DynamoDbTripRepository(createTripDocumentClient()),
+  repository: new DynamoDbTripRepository(documentClient),
+  telemetryRepository: new DynamoDbTripTelemetryRepository(documentClient),
 });

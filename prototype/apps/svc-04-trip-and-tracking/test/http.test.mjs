@@ -7,10 +7,12 @@ import { createTripDocumentClient } from '../dist/infrastructure/dynamodb.js';
 import { DynamoDbTripRepository } from '../dist/infrastructure/dynamodb-trip-repository.js';
 import {
   adminHeaders, assertContractResponse, cancellation, completion, createMemoryTripRepository,
-  destinationChange, driverHeaders, listen, lookup, otherDriverHeaders, otherRiderHeaders,
-  pickupConfirmation, requestJson, riderHeaders, tripsPath, verifyTestBearer,
+  createMemoryTripTelemetryRepository, destinationChange, driverHeaders, latestLocation, listen, locationRecord,
+  lookup, otherDriverHeaders, otherRiderHeaders, pickupConfirmation, requestJson, routeLookup, riderHeaders,
+  tripsPath, verifyTestBearer,
 } from '../test-support/http.mjs';
 import { newTrip, updatedDestination } from '../test-support/trip.mjs';
+import { simulateTrajectory } from '../dist/domain/route-simulator.js';
 
 const failOnUse = {
   async findById() { assert.fail('Invalid or unauthorized requests must not query storage'); },
@@ -20,6 +22,7 @@ const failOnUse = {
 function testApp(overrides = {}) {
   return createApp({
     repository: createMemoryTripRepository([newTrip('trip_001')]),
+    telemetryRepository: createMemoryTripTelemetryRepository(),
     verifyBearerToken: verifyTestBearer,
     ...overrides,
   });
@@ -33,6 +36,9 @@ test('the default app rejects unauthenticated requests across all trip lifecycle
     ['POST', `${tripsPath}/trip_001/complete`, completion],
     ['POST', `${tripsPath}/trip_001/cancel`, cancellation, {}],
     ['PATCH', `${tripsPath}/trip_001/destination`, destinationChange, { destination: updatedDestination }],
+    ['GET', `${tripsPath}/trip_001/location`, latestLocation],
+    ['GET', `${tripsPath}/trip_001/route`, routeLookup],
+    ['POST', `${tripsPath}/trip_001/locations`, locationRecord, { position: newTrip().pickup, recordedAt: '2026-11-25T14:10:00.000Z' }],
   ];
 
   for (const [method, path, operation, body] of endpoints) {
@@ -276,6 +282,7 @@ test('DynamoDB transport failures map to contract error codes for each trip oper
   t.after(() => client.destroy());
   const origin = await listen(t, createApp({
     repository: new DynamoDbTripRepository(client),
+    telemetryRepository: createMemoryTripTelemetryRepository(),
     verifyBearerToken: verifyTestBearer,
   }));
 
@@ -289,4 +296,85 @@ test('DynamoDB transport failures map to contract error codes for each trip oper
     completion,
     503,
   );
+});
+
+test('location telemetry rejects invalid records and serves a reproducible route in timestamp order', async (t) => {
+  const origin = await listen(t, testApp());
+  const trip = newTrip();
+  const simulated = simulateTrajectory(
+    trip.pickup,
+    trip.destination,
+    '2026-11-25T14:10:00.000Z',
+    5,
+    10_000,
+  );
+
+  for (const invalidBody of [
+    { position: { latitude: 91, longitude: 0 }, recordedAt: simulated[0].recordedAt },
+    { position: trip.pickup, recordedAt: '2026-02-30T14:10:00.000Z' },
+    { position: trip.pickup, recordedAt: simulated[0].recordedAt, extra: true },
+  ]) {
+    const response = await requestJson(origin, 'POST', `${tripsPath}/trip_001/locations`, {
+      headers: driverHeaders,
+      body: invalidBody,
+    });
+    const body = await response.json();
+    assert.equal(response.status, 422);
+    assert.equal(body.error.code, 'VALIDATION_FAILED');
+  }
+
+  for (const point of [...simulated].reverse()) {
+    const response = await requestJson(origin, 'POST', `${tripsPath}/trip_001/locations`, {
+      headers: driverHeaders,
+      body: point,
+    });
+    assert.equal(response.status, 204);
+    assert.ok(response.headers.get('X-Request-ID'));
+    assert.ok(response.headers.get('X-Correlation-ID'));
+    assert.equal(await response.text(), '');
+  }
+
+  const firstPage = await assertContractResponse(
+    await requestJson(origin, 'GET', `${tripsPath}/trip_001/route?limit=3`, { headers: riderHeaders }),
+    routeLookup,
+    200,
+  );
+  assert.deepEqual(firstPage.items, simulated.slice(0, 3));
+  assert.ok(firstPage.page.nextCursor);
+
+  const secondPage = await assertContractResponse(
+    await requestJson(origin, 'GET', `${tripsPath}/trip_001/route?limit=3&cursor=${firstPage.page.nextCursor}`, {
+      headers: riderHeaders,
+    }),
+    routeLookup,
+    200,
+  );
+  assert.deepEqual([...firstPage.items, ...secondPage.items], simulated);
+
+  const duplicate = await requestJson(origin, 'POST', `${tripsPath}/trip_001/locations`, {
+    headers: driverHeaders,
+    body: simulated[0],
+  });
+  assert.equal(duplicate.status, 409);
+
+  const latest = await assertContractResponse(
+    await requestJson(origin, 'GET', `${tripsPath}/trip_001/location`, { headers: riderHeaders }),
+    latestLocation,
+    200,
+  );
+  assert.deepEqual(latest, simulated.at(-1));
+});
+
+test('route query parameters and cursors reject malformed values', async (t) => {
+  const origin = await listen(t, testApp());
+  for (const path of [
+    `${tripsPath}/trip_001/route?limit=0`,
+    `${tripsPath}/trip_001/route?limit=101`,
+    `${tripsPath}/trip_001/route?limit=nope`,
+    `${tripsPath}/trip_001/route?cursor=not+base64`,
+  ]) {
+    const response = await requestJson(origin, 'GET', path, { headers: riderHeaders });
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).error.code, 'BAD_REQUEST');
+  }
 });

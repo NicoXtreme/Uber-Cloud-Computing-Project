@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { once } from 'node:events';
 import { loadContract, validatePayload } from '../../../packages/contracts/scripts/openapi.mjs';
 import { createTrip, transitionTrip } from '../dist/domain/trip.js';
 import { TripRepositoryError } from '../dist/domain/trip-repository.js';
+import { TripDomainError } from '../dist/domain/trip.js';
 
 export const tripsPath = '/v1/trips';
 
@@ -12,6 +14,9 @@ export const completion = contract.paths[`${tripsPath}/{tripId}/complete`].post;
 export const cancellation = contract.paths[`${tripsPath}/{tripId}/cancel`].post;
 export const destinationChange = contract.paths[`${tripsPath}/{tripId}/destination`].patch;
 export const lookup = contract.paths[`${tripsPath}/{tripId}`].get;
+export const locationRecord = contract.paths[`${tripsPath}/{tripId}/locations`].post;
+export const latestLocation = contract.paths[`${tripsPath}/{tripId}/location`].get;
+export const routeLookup = contract.paths[`${tripsPath}/{tripId}/route`].get;
 
 export const riderHeaders = Object.freeze({ Authorization: 'Bearer rider-one-test-token' });
 export const otherRiderHeaders = Object.freeze({ Authorization: 'Bearer rider-two-test-token' });
@@ -50,6 +55,42 @@ export function createMemoryTripRepository(initial = []) {
       const next = transitionTrip(current, change);
       store.set(tripId, next);
       return next;
+    },
+  };
+}
+
+export function createMemoryTripTelemetryRepository() {
+  const store = new Map();
+  const clone = (location) => ({ ...location, position: { ...location.position } });
+  return {
+    async record(tripId, location) {
+      const entries = store.get(tripId) ?? [];
+      if (entries.some((entry) => entry.recordedAt === location.recordedAt)) {
+        throw new TripRepositoryError('conflict', 'A location already exists for this trip timestamp.');
+      }
+      entries.push(clone(location));
+      entries.sort((left, right) => Date.parse(left.recordedAt) - Date.parse(right.recordedAt));
+      store.set(tripId, entries);
+    },
+    async latest(tripId) {
+      const latestLocation = store.get(tripId)?.at(-1);
+      return latestLocation ? clone(latestLocation) : null;
+    },
+    async route(tripId, { limit, cursor }) {
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+        throw new TripDomainError('The route limit must be between 1 and 100.');
+      }
+      const entries = store.get(tripId) ?? [];
+      const startAt = cursor === undefined ? 0 : Number(Buffer.from(cursor, 'base64url').toString('utf8'));
+      if (!Number.isSafeInteger(startAt) || startAt < 0 || startAt > entries.length) {
+        throw new TripDomainError('The route cursor is invalid for this trip.');
+      }
+      const items = entries.slice(startAt, startAt + limit);
+      const next = startAt + items.length;
+      return {
+        items: items.map(clone),
+        nextCursor: next < entries.length ? Buffer.from(String(next)).toString('base64url') : null,
+      };
     },
   };
 }
