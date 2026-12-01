@@ -1,0 +1,161 @@
+{
+  "RideRequested": {
+    "version": 1,
+    "eventId": "event-1",
+    "correlationId": "ride-demo-1",
+    "occurredAt": "2026-12-01T12:00:00Z",
+    "type": "RideRequested",
+    "source": "svc-02",
+    "data": {
+      "requestId": "ride-1",
+      "riderId": "rider-1",
+      "pickup": {
+        "latitude": 4.6,
+        "longitude": -74.1
+      },
+      "destination": {
+        "latitude": 4.7,
+        "longitude": -74.05
+      },
+      "serviceType": "standard",
+      "quote": {
+        "id": "quote-1",
+        "fare": {
+          "amountMinor": 1800000,
+          "currency": "COP"
+        },
+        "etaSeconds": 420,
+        "expiresAt": "2026-12-01T12:05:00Z"
+      }
+    }
+  },
+  "RideMatched": {
+    "version": 1,
+    "eventId": "event-2",
+    "correlationId": "ride-demo-1",
+    "occurredAt": "2026-12-01T12:00:00Z",
+    "type": "RideMatched",
+    "source": "svc-03",
+    "data": {
+      "requestId": "ride-1",
+      "riderId": "rider-1",
+      "driverId": "driver-1"
+    }
+  },
+  "NoDriverFound": {
+    "version": 1,
+    "eventId": "event-3",
+    "correlationId": "ride-demo-1",
+    "occurredAt": "2026-12-01T12:00:00Z",
+    "type": "NoDriverFound",
+    "source": "svc-03",
+    "data": {
+      "requestId": "ride-1",
+      "riderId": "rider-1"
+    }
+  },
+  "TripStarted": {
+    "version": 1,
+    "eventId": "event-4",
+    "correlationId": "ride-demo-1",
+    "occurredAt": "2026-12-01T12:00:00Z",
+    "type": "TripStarted",
+    "source": "svc-04",
+    "data": {
+      "tripId": "trip-1",
+      "requestId": "ride-1",
+      "riderId": "rider-1",
+      "driverId": "driver-1",
+      "startedAt": "2026-12-01T12:00:00Z"
+    }
+  },
+  "TripCompleted": {
+    "version": 1,
+    "eventId": "event-5",
+    "correlationId": "ride-demo-1",
+    "occurredAt": "2026-12-01T12:00:00Z",
+    "type": "TripCompleted",
+    "source": "svc-04",
+    "data": {
+      "tripId": "trip-1",
+      "requestId": "ride-1",
+      "riderId": "rider-1",
+      "driverId": "driver-1",
+      "completedAt": "2026-12-01T12:00:00Z",
+      "distanceMeters": 4100,
+      "durationSeconds": 900
+    }
+  },
+  "TripCancelled": {
+    "version": 1,
+    "eventId": "event-6",
+    "correlationId": "ride-demo-1",
+    "occurredAt": "2026-12-01T12:00:00Z",
+    "type": "TripCancelled",
+    "source": "svc-04",
+    "data": {
+      "tripId": "trip-1",
+      "requestId": "ride-1",
+      "riderId": "rider-1",
+      "driverId": "driver-1",
+      "cancelledAt": "2026-12-01T12:00:00Z"
+    }
+  },
+  "PaymentCaptured": {
+    "version": 1,
+    "eventId": "event-7",
+    "correlationId": "ride-demo-1",
+    "occurredAt": "2026-12-01T12:00:00Z",
+    "type": "PaymentCaptured",
+    "source": "svc-06",
+    "data": {
+      "paymentId": "payment-1",
+      "tripId": "trip-1",
+      "riderId": "rider-1",
+      "amount": {
+        "amountMinor": 1800000,
+        "currency": "COP"
+      }
+    }
+  },
+  "PaymentFailed": {
+    "version": 1,
+    "eventId": "event-8",
+    "correlationId": "ride-demo-1",
+    "occurredAt": "2026-12-01T12:00:00Z",
+    "type": "PaymentFailed",
+    "source": "svc-06",
+    "data": {
+      "paymentId": "payment-1",
+      "tripId": "trip-1",
+      "riderId": "rider-1",
+      "failureCode": "DECLINED"
+    }
+  },
+  "SafetyIncidentReported": {
+    "version": 1,
+    "eventId": "event-9",
+    "correlationId": "ride-demo-1",
+    "occurredAt": "2026-12-01T12:00:00Z",
+    "type": "SafetyIncidentReported",
+    "source": "svc-07",
+    "data": {
+      "incidentId": "incident-1",
+      "tripId": "trip-1",
+      "reporterId": "rider-1"
+    }
+  },
+  "SafetyIncidentResolved": {
+    "version": 1,
+    "eventId": "event-10",
+    "correlationId": "ride-demo-1",
+    "occurredAt": "2026-12-01T12:00:00Z",
+    "type": "SafetyIncidentResolved",
+    "source": "svc-07",
+    "data": {
+      "incidentId": "incident-1",
+      "tripId": "trip-1",
+      "reporterId": "rider-1"
+    }
+  }
+}
