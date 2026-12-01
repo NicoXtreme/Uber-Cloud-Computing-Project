@@ -11,8 +11,16 @@ for (const entry of entries.filter((entry) => entry.isDirectory())) {
   test(`${entry.name} serves both health endpoints`, async (t) => {
     const service = entry.name.slice(0, 6);
     const appUrl = new URL(`${entry.name}/dist/app.js`, appsUrl);
-    const { default: { app } } = await import(appUrl.href);
-    const server = app.listen(0, '127.0.0.1');
+    const { default: { app, createApp } } = await import(appUrl.href);
+    const isRideRequest = service === 'svc-02';
+    let dependencyReady = true;
+    const healthApp = isRideRequest
+      ? createApp({ repository: {}, checkReadiness: async () => {
+        if (!dependencyReady) throw new Error('Simulated storage failure');
+        return true;
+      } })
+      : app;
+    const server = healthApp.listen(0, '127.0.0.1');
     t.after(() => new Promise((resolve, reject) => {
       server.close((error) => error ? reject(error) : resolve());
     }));
@@ -23,6 +31,14 @@ for (const entry of entries.filter((entry) => entry.isDirectory())) {
       const response = await globalThis.fetch(new URL(path, origin));
       assert.equal(response.status, 200);
       assert.deepEqual(await response.json(), { service, status: 'ok' });
+    }
+    if (isRideRequest) {
+      dependencyReady = false;
+      const ready = await globalThis.fetch(new URL('/health/ready', origin));
+      assert.equal(ready.status, 503);
+      assert.deepEqual(await ready.json(), { service, status: 'unavailable' });
+      const live = await globalThis.fetch(new URL('/health/live', origin));
+      assert.equal(live.status, 200);
     }
   });
 }

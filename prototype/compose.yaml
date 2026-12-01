@@ -83,7 +83,7 @@ services:
   svc-02:
     build:
       context: .
-      dockerfile: infra/local/traefik/svc-02.Dockerfile
+      dockerfile: apps/svc-02-ride-request/Dockerfile
     profiles: [minimal, full]
     environment:
       HOST: "0.0.0.0"
@@ -105,7 +105,7 @@ services:
     networks: [gateway]
     depends_on:
       svc-02:
-        condition: service_started
+        condition: service_healthy
     healthcheck:
       <<: *local-healthcheck
       test: [CMD, traefik, healthcheck]
