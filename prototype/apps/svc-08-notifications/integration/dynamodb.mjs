@@ -10,6 +10,8 @@ import { promisify } from 'node:util';
 import { DeleteCommand } from '@aws-sdk/lib-dynamodb';
 import { loadContract, validatePayload } from '../../../packages/contracts/scripts/openapi.mjs';
 import { app, createApp } from '../dist/app.js';
+import { deliverNotification } from '../dist/application/deliver-notification.js';
+import { SimulatedDeliveryProvider } from '../dist/infrastructure/simulated-delivery-provider.js';
 import { defaultPreferences } from '../dist/domain/notifications.js';
 import { createNotificationDocumentClient, notificationTable } from '../dist/infrastructure/dynamodb.js';
 import { DynamoDbMessageLogRepository } from '../dist/infrastructure/message-log-repository.js';
@@ -266,4 +268,66 @@ test('HTTP storage errors are sanitized and the packaged app rejects unverified 
     headers: { Authorization: 'Bearer integration-token', 'X-User-ID': owner.recipientId },
   });
   await assertResponse(result, preferencesPath, 'get', 401);
+});
+
+test('simulated delivery honors DynamoDB preferences and persists outcomes across processes', async (t) => {
+  const { owner, id, logs, preferences } = setup(t);
+  const provider = new SimulatedDeliveryProvider({ sms: 'failed' });
+  const deliver = (input) => deliverNotification({ ...input, ...owner }, { preferences, logs, provider });
+  const skipped = notificationInput(id('skipped'));
+  assert.equal((await deliver(skipped)).status, 'skipped');
+  await preferences.save(owner, { email: true, sms: true, push: false }, null);
+  assert.equal((await deliver(skipped)).status, 'skipped');
+  assert.equal(await logs.findById(owner, skipped.id), null);
+
+  for (const [channel, expected] of [['email', 'delivered'], ['sms', 'failed']]) {
+    const input = { ...notificationInput(id(channel)), channel };
+    const { status, message } = await deliver(input);
+    assert.equal(status, expected);
+    assert.equal(message.correlationId, input.correlationId);
+    assert.equal(message.attemptCount, 1);
+    assert.equal(message.revision, 1);
+    const { stdout } = await run(process.execPath, [worker, 'read', owner.recipientId, input.id], { timeout: 6000 });
+    assert.deepEqual(JSON.parse(stdout)[0], message);
+  }
+});
+
+test('concurrent use cases reserve a message ID before the simulated provider runs', async (t) => {
+  const { owner, id, logs, preferences } = setup(t);
+  await preferences.save(owner, { ...emailOnly, push: true }, null);
+  const request = { ...notificationInput(id('concurrent')), ...owner };
+  const { promise: started, resolve: start } = Promise.withResolvers();
+  const { promise: finish, resolve: release } = Promise.withResolvers();
+  let calls = 0;
+  const provider = { async deliver() { calls++; start(); await finish; return 'delivered'; } };
+  const dependencies = { preferences, logs, provider };
+  const first = deliverNotification(request, dependencies);
+  try {
+    await Promise.race([started, first]);
+    assert.equal((await logs.findById(owner, request.id)).status, 'pending');
+    await assert.rejects(deliverNotification(request, dependencies), hasCode('conflict'));
+  } finally {
+    release();
+    await first;
+  }
+  assert.equal(calls, 1);
+  assert.equal((await first).status, 'delivered');
+  const message = await logs.findById(owner, request.id);
+  assert.equal(message.status, 'delivered');
+  assert.equal(message.attemptCount, 1);
+  assert.equal(message.revision, 1);
+});
+
+test('a DynamoDB connection failure prevents simulated delivery', async (t) => {
+  const socket = createServer((connection) => connection.destroy()).listen(0, '127.0.0.1');
+  t.after(() => new Promise((resolve) => socket.close(resolve)));
+  await once(socket, 'listening');
+  const client = createNotificationDocumentClient(`http://127.0.0.1:${socket.address().port}`);
+  t.after(() => client.destroy());
+  const request = { ...notificationInput(), recipientId: 'delivery-transport-test' };
+  await assert.rejects(deliverNotification(request, {
+    preferences: new DynamoDbNotificationPreferencesRepository(client),
+    logs: new DynamoDbMessageLogRepository(client),
+    provider: { deliver: () => assert.fail('Unexpected delivery while storage is unavailable') },
+  }), hasCode('storage_failure'));
 });
