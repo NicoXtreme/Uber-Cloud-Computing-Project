@@ -94,6 +94,20 @@ services:
       dynamodb-local:
         condition: service_healthy
 
+  svc-08:
+    build:
+      context: .
+      dockerfile: apps/svc-08-notifications/Dockerfile
+    profiles: [full]
+    environment:
+      HOST: "0.0.0.0"
+      SVC_08_PORT: "${SVC_08_PORT:-3008}"
+      SVC_08_DYNAMODB_ENDPOINT: http://dynamodb-local:8000
+    networks: [local]
+    depends_on:
+      dynamodb-local:
+        condition: service_healthy
+
   traefik:
     image: traefik:v3.8.0
     profiles: [minimal, full]

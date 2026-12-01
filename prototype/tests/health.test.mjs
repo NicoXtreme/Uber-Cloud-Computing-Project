@@ -13,13 +13,15 @@ for (const entry of entries.filter((entry) => entry.isDirectory())) {
     const appUrl = new URL(`${entry.name}/dist/app.js`, appsUrl);
     const { default: { app, createApp } } = await import(appUrl.href);
     const isRideRequest = service === 'svc-02';
+    const isNotification = service === 'svc-08';
     let dependencyReady = true;
-    const healthApp = isRideRequest
-      ? createApp({ repository: {}, checkReadiness: async () => {
-        if (!dependencyReady) throw new Error('Simulated storage failure');
-        return true;
-      } })
-      : app;
+    const checkReadiness = async () => {
+      if (!dependencyReady) throw new Error('Simulated storage failure');
+      return true;
+    };
+    let healthApp = app;
+    if (isRideRequest) healthApp = createApp({ repository: {}, checkReadiness });
+    if (isNotification) healthApp = createApp(checkReadiness);
     const server = healthApp.listen(0, '127.0.0.1');
     t.after(() => new Promise((resolve, reject) => {
       server.close((error) => error ? reject(error) : resolve());
@@ -32,7 +34,7 @@ for (const entry of entries.filter((entry) => entry.isDirectory())) {
       assert.equal(response.status, 200);
       assert.deepEqual(await response.json(), { service, status: 'ok' });
     }
-    if (isRideRequest) {
+    if (isRideRequest || isNotification) {
       dependencyReady = false;
       const ready = await globalThis.fetch(new URL('/health/ready', origin));
       assert.equal(ready.status, 503);

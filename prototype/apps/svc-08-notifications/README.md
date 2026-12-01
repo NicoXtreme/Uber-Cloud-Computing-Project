@@ -25,3 +25,20 @@ npm run test:integration --workspace @uber-prototype/svc-08-notifications
 ```
 
 The integration suite uses unique recipients and message IDs and cleans up its records. It verifies persistence across process restarts, isolated reads and writes, indexed pagination, and conditional updates. Transport tests use a loopback socket.
+
+## Docker Compose runtime
+
+Run from `prototype/`:
+
+```sh
+docker compose --profile full up --build -d --wait
+npm run db:init -- compose dynamodb
+docker compose --profile full exec -T svc-08 node -e "fetch('http://127.0.0.1:' + process.env.SVC_08_PORT + '/health/ready').then(r => { console.log(r.status); if (!r.ok) process.exitCode = 1 })"
+```
+
+SVC-08 runs on the private backend network in the `full` profile. Compose uses `SVC_08_PORT` for its internal listener and sets `SVC_08_DYNAMODB_ENDPOINT` to the Docker DNS address. Host-run instances use the loopback endpoint from the local environment file. The Docker build context excludes local environment files. The service has no published port or Traefik route.
+
+- `/health/live` reports process health. Docker uses it for its health check, so a temporary database outage leaves the process running.
+- `/health/ready` returns `200` when the DynamoDB table and recipient history index are active. It returns `503` before initialization or during a database outage. Compose's `--wait` checks liveness, so run the readiness check after database initialization.
+
+On SIGTERM or SIGINT, the server stops accepting new connections, allows up to five seconds for outstanding HTTP requests, then closes the DynamoDB client. This runtime exposes health endpoints only. Notification processing and delivery are tracked separately.
