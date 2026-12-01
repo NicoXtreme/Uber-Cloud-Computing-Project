@@ -1,0 +1,12 @@
+{
+  "name": "@uber-prototype/messaging",
+  "version": "0.0.0",
+  "private": true,
+  "type": "commonjs",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -b",
+    "test:integration": "npm run build && node --env-file-if-exists=../../.env --test integration/elasticmq.mjs"
+  }
+}
