@@ -1,0 +1,33 @@
+# SVC-07 — Feedback and Safety
+
+SVC-07 owns trip ratings in DynamoDB Local (`svc-07-feedback-safety`, partition key `record_id`). Before accepting a rating it reads the trip from SVC-04, forwarding the caller's bearer token so SVC-04 can enforce trip ownership. Ratings are allowed only after completion and only by the trip rider or driver; a participant rates the other participant.
+
+The storage key is derived from the trip ID and author ID, and a conditional write makes one rating per participant per trip atomic. The rider and driver may each submit one rating.
+
+## Rating endpoint
+
+| Method | Path | Allowed Roles | Description |
+| --- | --- | --- | --- |
+| `POST` | `/v1/trips/{tripId}/ratings` | `rider`, `driver` (trip participant) | Submit a 1–5 score, optional comment and optional tip |
+
+Duplicate ratings return `409 CONFLICT`; malformed values return `422 VALIDATION_FAILED`. Missing or inaccessible trips return `404`, and trips that have not completed return `409`.
+
+## Local configuration
+
+- `SVC_07_DYNAMODB_ENDPOINT` defaults to `http://127.0.0.1:8000` and only accepts a local DynamoDB HTTP origin.
+- `SVC_04_BASE_URL` defaults to `http://127.0.0.1:3004`.
+- `SVC_04_TIMEOUT_MS` defaults to `2000`.
+
+The service fails closed when no bearer-token verifier is configured. `createApp` accepts an injected verifier and trip lookup for tests and local composition.
+
+## Checks
+
+From `prototype/`:
+
+```sh
+npm run build
+npm run lint
+npm test
+npm run db:init -- compose dynamodb
+npm run test:integration --workspace @uber-prototype/svc-07-feedback-and-safety
+```
