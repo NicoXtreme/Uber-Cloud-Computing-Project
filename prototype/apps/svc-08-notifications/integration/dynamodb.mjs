@@ -232,10 +232,12 @@ test('concurrent HTTP replacements from the same revision preserve exactly one w
     request(path, { ...replace({ ...emailOnly, sms: true }), signal: globalThis.AbortSignal.timeout(5000) }),
     request(path, { ...replace({ ...emailOnly, push: true }), signal: globalThis.AbortSignal.timeout(5000) }),
   ]);
-  assert.deepEqual(replies.map(({ status }) => status).sort(), [200, 500]);
+  assert.deepEqual(replies.map(({ status }) => status).sort(), [200, 409]);
   const winner = await assertResponse(replies.find(({ status }) => status === 200), preferencesPath, 'put', 200);
-  const failure = await assertResponse(replies.find(({ status }) => status === 500), preferencesPath, 'put', 500);
-  assert.equal(failure.error.message, 'An unexpected error occurred.');
+  const failure = await assertResponse(replies.find(({ status }) => status === 409), preferencesPath, 'put', 409);
+  assert.equal(failure.error.code, 'CONFLICT');
+  assert.equal(failure.error.message, 'The request conflicts with the current resource state.');
+  assert.equal(failure.error.correlationId, 'notification-test');
   const { revision, updatedAt, userId, ...channels } = await preferences.get(owner);
   assert.equal(revision, 1);
   assert.equal(userId, owner.recipientId);
@@ -261,6 +263,24 @@ test('HTTP storage errors are sanitized and the packaged app rejects unverified 
   await assertResponse(await request(path, replace(emailOnly)), preferencesPath, 'put', 500);
   await assertResponse(await request(forUser(historyPath, owner)), historyPath, 'get', 500);
 
+  const stored = setup(t);
+  const original = await stored.preferences.save(stored.owner, emailOnly, null);
+  const unavailable = new DynamoDbNotificationPreferencesRepository(client);
+  const writeRequest = await http(t, {
+    logs: stored.logs,
+    preferences: {
+      get: stored.preferences.get.bind(stored.preferences),
+      save: unavailable.save.bind(unavailable),
+    },
+  }, stored.owner);
+  const rejectedWrite = await assertResponse(
+    await writeRequest(forUser(preferencesPath, stored.owner), replace({ ...emailOnly, sms: true })),
+    preferencesPath, 'put', 500,
+  );
+  assert.equal(rejectedWrite.error.code, 'INTERNAL_ERROR');
+  assert.equal(rejectedWrite.error.message, 'An unexpected error occurred.');
+  assert.deepEqual(await stored.preferences.get(stored.owner), original);
+
   const server = app.listen(0, '127.0.0.1');
   t.after(() => new Promise((resolve) => server.close(resolve)));
   await once(server, 'listening');
@@ -268,6 +288,8 @@ test('HTTP storage errors are sanitized and the packaged app rejects unverified 
     headers: { Authorization: 'Bearer integration-token', 'X-User-ID': owner.recipientId },
   });
   await assertResponse(result, preferencesPath, 'get', 401);
+  const unauthorizedPut = await globalThis.fetch(`http://127.0.0.1:${server.address().port}${path}`, replace(emailOnly));
+  await assertResponse(unauthorizedPut, preferencesPath, 'put', 401);
 });
 
 test('simulated delivery honors DynamoDB preferences and persists outcomes across processes', async (t) => {

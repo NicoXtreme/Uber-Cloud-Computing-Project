@@ -15,6 +15,7 @@ const errors = {
   400: ['BAD_REQUEST', 'The request is malformed or a parameter is invalid.'],
   401: ['UNAUTHENTICATED', 'A valid access token is required.'],
   404: ['NOT_FOUND', 'The requested resource was not found.'],
+  409: ['CONFLICT', 'The request conflicts with the current resource state.'],
   422: ['VALIDATION_FAILED', 'The request body failed validation.'],
   500: ['INTERNAL_ERROR', 'An unexpected error occurred.'],
 } as const;
@@ -94,7 +95,10 @@ export function createNotificationRouter({ preferences, logs, verifyBearerToken 
 
     const access = response.locals.access;
     const current = await preferences.get(access);
-    const saved = await preferences.save(access, channels, current.revision);
+    const saved = await preferences.save(access, channels, current.revision).catch((error: unknown) => {
+      if (error instanceof NotificationError && error.code === 'conflict') throw new HttpError(409);
+      throw error;
+    });
     response.json(notificationChannels(saved));
   });
 
