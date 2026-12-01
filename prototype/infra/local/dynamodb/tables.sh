@@ -89,6 +89,7 @@ notification_index() {
 }
 
 table svc-02-ride-requests request_id
+table demo-worker-receipts event_id
 table svc-04-trips trip_id
 table svc-04-trip-telemetry trip_id timestamp
 table svc-07-feedback-safety record_id
