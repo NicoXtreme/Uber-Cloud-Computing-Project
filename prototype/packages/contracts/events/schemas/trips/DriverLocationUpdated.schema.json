@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uber-prototype.local/contracts/events/trips/DriverLocationUpdated.schema.json",
+  "title": "DriverLocationUpdated Event",
+  "allOf": [
+    { "$ref": "../envelope.schema.json" },
+    {
+      "type": "object",
+      "properties": {
+        "eventType": { "const": "DriverLocationUpdated" },
+        "producer": { "const": "svc-04" },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["driverId", "position", "recordedAt"],
+          "properties": {
+            "driverId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "tripId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "position": { "$ref": "../common.schema.json#/$defs/Coordinate" },
+            "h3Cell": { "type": "string", "pattern": "^[0-9a-fA-F]{15}$" },
+            "recordedAt": { "$ref": "../common.schema.json#/$defs/Timestamp" }
+          }
+        }
+      }
+    }
+  ]
+}

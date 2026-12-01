@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "1.0",
+  "eventId": "evt_trip_comp_001",
+  "eventType": "TripCompleted",
+  "occurredAt": "2026-11-25T14:25:00Z",
+  "producer": "svc-04",
+  "correlationId": "demo-ride-001",
+  "causationId": "evt_ride_match_001",
+  "payload": {
+    "tripId": "trip_001",
+    "rideRequestId": "ride_001",
+    "riderId": "rider_001",
+    "driverId": "driver_001",
+    "completedAt": "2026-11-25T14:25:00Z",
+    "distanceMeters": 6400,
+    "durationSeconds": 1140,
+    "finalFare": {
+      "amountMinor": 1920000,
+      "currency": "COP"
+    },
+    "paymentMode": "card"
+  }
+}

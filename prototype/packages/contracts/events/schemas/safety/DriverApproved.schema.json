@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uber-prototype.local/contracts/events/safety/DriverApproved.schema.json",
+  "title": "DriverApproved Event",
+  "allOf": [
+    { "$ref": "../envelope.schema.json" },
+    {
+      "type": "object",
+      "properties": {
+        "eventType": { "const": "DriverApproved" },
+        "producer": { "const": "svc-01" },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["driverId", "applicationId", "approvedAt"],
+          "properties": {
+            "driverId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "applicationId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "approvedAt": { "$ref": "../common.schema.json#/$defs/Timestamp" }
+          }
+        }
+      }
+    }
+  ]
+}

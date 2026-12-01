@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uber-prototype.local/contracts/events/trips/RideRequestCancelled.schema.json",
+  "title": "RideRequestCancelled Event",
+  "allOf": [
+    { "$ref": "../envelope.schema.json" },
+    {
+      "type": "object",
+      "properties": {
+        "eventType": { "const": "RideRequestCancelled" },
+        "producer": { "const": "svc-02" },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["rideRequestId", "riderId", "cancelledAt"],
+          "properties": {
+            "rideRequestId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "riderId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "cancelledAt": { "$ref": "../common.schema.json#/$defs/Timestamp" },
+            "reason": { "type": "string", "minLength": 1, "maxLength": 250 }
+          }
+        }
+      }
+    }
+  ]
+}

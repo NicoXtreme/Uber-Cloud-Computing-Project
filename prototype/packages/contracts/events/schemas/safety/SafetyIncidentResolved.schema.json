@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uber-prototype.local/contracts/events/safety/SafetyIncidentResolved.schema.json",
+  "title": "SafetyIncidentResolved Event",
+  "allOf": [
+    { "$ref": "../envelope.schema.json" },
+    {
+      "type": "object",
+      "properties": {
+        "eventType": { "const": "SafetyIncidentResolved" },
+        "producer": { "const": "svc-07" },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "incidentId",
+            "tripId",
+            "resolvedByAgentId",
+            "resolution",
+            "actionTaken",
+            "resolvedAt"
+          ],
+          "properties": {
+            "incidentId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "tripId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "resolvedByAgentId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "resolution": { "type": "string", "minLength": 1, "maxLength": 1000 },
+            "actionTaken": {
+              "type": "string",
+              "enum": ["none", "warning", "refund_requested", "account_suspended"]
+            },
+            "resolvedAt": { "$ref": "../common.schema.json#/$defs/Timestamp" }
+          }
+        }
+      }
+    }
+  ]
+}

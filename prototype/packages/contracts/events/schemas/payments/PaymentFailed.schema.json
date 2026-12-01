@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uber-prototype.local/contracts/events/payments/PaymentFailed.schema.json",
+  "title": "PaymentFailed Event",
+  "allOf": [
+    { "$ref": "../envelope.schema.json" },
+    {
+      "type": "object",
+      "properties": {
+        "eventType": { "const": "PaymentFailed" },
+        "producer": { "const": "svc-06" },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["paymentId", "tripId", "riderId", "amount", "reasonCode", "retryable", "failedAt"],
+          "properties": {
+            "paymentId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "tripId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "riderId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "amount": { "$ref": "../common.schema.json#/$defs/Money" },
+            "reasonCode": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$", "minLength": 1, "maxLength": 64 },
+            "retryable": { "type": "boolean" },
+            "failedAt": { "$ref": "../common.schema.json#/$defs/Timestamp" }
+          }
+        }
+      }
+    }
+  ]
+}

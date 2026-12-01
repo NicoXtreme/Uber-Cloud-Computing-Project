@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "1.0",
+  "eventId": "evt_pay_fail_001",
+  "eventType": "PaymentFailed",
+  "occurredAt": "2026-11-25T14:25:06Z",
+  "producer": "svc-06",
+  "correlationId": "demo-ride-003",
+  "payload": {
+    "paymentId": "payment_003",
+    "tripId": "trip_003",
+    "riderId": "rider_003",
+    "amount": {
+      "amountMinor": 2150000,
+      "currency": "COP"
+    },
+    "reasonCode": "INSUFFICIENT_FUNDS",
+    "retryable": true,
+    "failedAt": "2026-11-25T14:25:06Z"
+  }
+}

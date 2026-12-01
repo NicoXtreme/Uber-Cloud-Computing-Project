@@ -16,15 +16,18 @@ npm test
 
 `npm ci` uses the committed lockfile. `npm test` builds the workspaces, checks both health endpoints for each service over HTTP using ephemeral ports, and tests the SVC-02 request and response examples.
 
-## Validate the API contracts
+## Validate the API and event contracts
 
 The canonical OpenAPI 3.1 contracts are in [packages/contracts/openapi/](packages/contracts/openapi/README.md). Each service has its own specification and references the shared components. The directory README documents versioning, authentication, errors, tracing, identifiers and pagination.
 
+The canonical shared event contracts (envelope, trips, payments, safety schemas, and valid/invalid fixtures) live in [packages/contracts/events/](packages/contracts/events/README.md).
+
 ```sh
 npm run validate:openapi
+npm run validate:events
 ```
 
-After installing dependencies, this command checks all eight documents, resolves their local references, and validates their JSON request and response examples against their schemas. Validation runs locally without starting the services.
+After installing dependencies, these commands validate all eight OpenAPI documents (including JSON request/response examples) and all event JSON schemas and fixtures locally without starting the services.
 
 ## Run a service
 
@@ -51,9 +54,11 @@ The default host is `127.0.0.1`. To change the host or a port, copy `.env.exampl
 
 `packages/contracts` owns the shared contracts. `packages/shared` is reserved for reusable technical utilities.
 
-## Local databases
+## Local databases and messaging
 
 The [local infrastructure guide](infra/local/README.md) documents the Docker Compose `minimal` and `full` profiles and their database bootstrap commands. The guide also includes standalone Docker commands for PostgreSQL with PostGIS, DynamoDB Local and Redis.
+
+The [ElasticMQ guide](infra/local/elasticmq/README.md) documents the repeatable `npm run mq:init` and `npm run mq:verify` commands, consumer queues, dead-letter queues, and local event-type fan-out. The demo consumer worker lives in [workers/ride-requested](workers/ride-requested/README.md).
 
 ## Collaboration
 

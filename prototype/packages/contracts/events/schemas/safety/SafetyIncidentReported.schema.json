@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uber-prototype.local/contracts/events/safety/SafetyIncidentReported.schema.json",
+  "title": "SafetyIncidentReported Event",
+  "allOf": [
+    { "$ref": "../envelope.schema.json" },
+    {
+      "type": "object",
+      "properties": {
+        "eventType": { "const": "SafetyIncidentReported" },
+        "producer": { "const": "svc-07" },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "incidentId",
+            "tripId",
+            "reporterId",
+            "reporterRole",
+            "severity",
+            "category",
+            "description",
+            "reportedAt"
+          ],
+          "properties": {
+            "incidentId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "tripId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "reporterId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "reporterRole": { "type": "string", "enum": ["rider", "driver"] },
+            "subjectUserId": { "$ref": "../common.schema.json#/$defs/ResourceId" },
+            "severity": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+            "category": { "type": "string", "minLength": 1, "maxLength": 1000 },
+            "description": { "type": "string", "minLength": 1, "maxLength": 1000 },
+            "reportedAt": { "$ref": "../common.schema.json#/$defs/Timestamp" }
+          }
+        }
+      }
+    }
+  ]
+}
