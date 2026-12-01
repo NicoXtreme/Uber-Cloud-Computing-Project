@@ -77,6 +77,70 @@ paths:
           $ref: "./common.yaml#/components/responses/RATE_LIMITED"
         "500":
           $ref: "./common.yaml#/components/responses/INTERNAL_ERROR"
+  "/v1/users/{userId}/ratings":
+    get:
+      operationId: "listUserRatings"
+      summary: "List ratings received by a user"
+      description: "Returns the recipient's rating history in reverse chronological order. Only the user may read their own history."
+      parameters:
+        - $ref: "./common.yaml#/components/parameters/CorrelationId"
+        - name: "userId"
+          in: "path"
+          required: true
+          description: "Opaque resource identifier."
+          schema:
+            $ref: "./common.yaml#/components/schemas/ResourceId"
+        - $ref: "./common.yaml#/components/parameters/Limit"
+        - $ref: "./common.yaml#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: "A page of ratings received by the user."
+          headers:
+            X-Request-ID:
+              $ref: "./common.yaml#/components/headers/RequestId"
+            X-Correlation-ID:
+              $ref: "./common.yaml#/components/headers/CorrelationId"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                required: ["items","page"]
+                properties:
+                  items:
+                    type: "array"
+                    items:
+                      type: "object"
+                      required: ["id","tripId","score","createdAt"]
+                      properties:
+                        id:
+                          $ref: "./common.yaml#/components/schemas/ResourceId"
+                        tripId:
+                          $ref: "./common.yaml#/components/schemas/ResourceId"
+                        score:
+                          type: "integer"
+                          minimum: 1
+                          maximum: 5
+                        comment:
+                          type: "string"
+                          minLength: 1
+                          maxLength: 1000
+                        createdAt:
+                          type: "string"
+                          format: "date-time"
+                  page:
+                    $ref: "./common.yaml#/components/schemas/Page"
+        "400":
+          $ref: "./common.yaml#/components/responses/BAD_REQUEST"
+        "401":
+          $ref: "./common.yaml#/components/responses/UNAUTHENTICATED"
+        "403":
+          $ref: "./common.yaml#/components/responses/FORBIDDEN"
+        "404":
+          $ref: "./common.yaml#/components/responses/NOT_FOUND"
+        "429":
+          $ref: "./common.yaml#/components/responses/RATE_LIMITED"
+        "500":
+          $ref: "./common.yaml#/components/responses/INTERNAL_ERROR"
   "/v1/users/{userId}/rating-summary":
     get:
       operationId: "getRatingSummary"

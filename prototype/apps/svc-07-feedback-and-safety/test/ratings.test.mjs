@@ -4,7 +4,8 @@ import { createApp } from '../dist/app.js';
 import { createTripRating, RatingDomainError, validateRatingInput } from '../dist/domain/rating.js';
 import {
   adminHeaders, assertContractResponse, completedTrip, createMemoryTripRatingRepository,
-  driverHeaders, listen, otherRiderHeaders, ratingPath, requestJson, riderHeaders, verifyBearerToken,
+  driverHeaders, listen, otherRiderHeaders, ratingHistory, ratingPath, ratingSummary, requestGet,
+  requestJson, riderHeaders, verifyBearerToken,
 } from '../test-support/ratings.mjs';
 
 function createTestApp({ trip = completedTrip(), ratings = createMemoryTripRatingRepository() } = {}) {
@@ -117,5 +118,90 @@ test('rating rejects missing, incomplete and inaccessible trips without persisti
       }),
       scenario.expected,
     );
+  }
+});
+
+test('rating history is paginated, private to its recipient and ordered newest first', async (t) => {
+  const ratings = createMemoryTripRatingRepository();
+  await ratings.create(createTripRating(completedTrip('trip_001'), 'rider_001', 'rider', {
+    score: 5, comment: 'Earlier',
+  }, new Date('2026-11-25T14:00:00.000Z')));
+  await ratings.create(createTripRating({
+    ...completedTrip('trip_002'),
+    riderId: 'rider_002',
+  }, 'rider_002', 'rider', {
+    score: 4, comment: 'Middle',
+  }, new Date('2026-11-25T14:05:00.000Z')));
+  await ratings.create(createTripRating(completedTrip('trip_003'), 'rider_001', 'rider', {
+    score: 3, comment: 'Latest',
+  }, new Date('2026-11-25T14:10:00.000Z')));
+
+  const { app } = createTestApp({ ratings });
+  const origin = await listen(t, app);
+  const path = '/v1/users/driver_001/ratings';
+  const first = await assertContractResponse(
+    await requestGet(origin, `${path}?limit=2`, { headers: driverHeaders }),
+    200,
+    ratingHistory,
+  );
+  assert.deepEqual(first.items.map((item) => item.score), [3, 4]);
+  assert.deepEqual(first.items.map((item) => item.comment), ['Latest', 'Middle']);
+  assert.ok(first.page.nextCursor);
+
+  const second = await assertContractResponse(
+    await requestGet(origin, `${path}?limit=2&cursor=${first.page.nextCursor}`, { headers: driverHeaders }),
+    200,
+    ratingHistory,
+  );
+  assert.deepEqual(second.items.map((item) => item.score), [5]);
+  assert.equal(second.page.nextCursor, null);
+
+  await assertContractResponse(
+    await requestGet(origin, path, { headers: riderHeaders }),
+    404,
+    ratingHistory,
+  );
+});
+
+test('rating summary returns the known average and count and represents an empty history', async (t) => {
+  const ratings = createMemoryTripRatingRepository();
+  await ratings.create(createTripRating(completedTrip('trip_001'), 'rider_001', 'rider', { score: 5 }));
+  await ratings.create(createTripRating({
+    ...completedTrip('trip_002'),
+    riderId: 'rider_002',
+  }, 'rider_002', 'rider', { score: 4 }));
+  await ratings.create(createTripRating(completedTrip('trip_003'), 'rider_001', 'rider', { score: 3 }));
+
+  const { app } = createTestApp({ ratings });
+  const origin = await listen(t, app);
+  const summary = await assertContractResponse(
+    await requestGet(origin, '/v1/users/driver_001/rating-summary', { headers: riderHeaders }),
+    200,
+    ratingSummary,
+  );
+  assert.deepEqual(summary, { userId: 'driver_001', average: 4, count: 3 });
+
+  const emptySummary = await assertContractResponse(
+    await requestGet(origin, '/v1/users/rider_002/rating-summary', { headers: riderHeaders }),
+    200,
+    ratingSummary,
+  );
+  assert.deepEqual(emptySummary, { userId: 'rider_002', average: null, count: 0 });
+
+  const emptyHistory = await assertContractResponse(
+    await requestGet(origin, '/v1/users/rider_002/ratings', { headers: otherRiderHeaders }),
+    200,
+    ratingHistory,
+  );
+  assert.deepEqual(emptyHistory, { items: [], page: { nextCursor: null } });
+});
+
+test('rating history rejects invalid pagination parameters', async (t) => {
+  const { app } = createTestApp();
+  const origin = await listen(t, app);
+  for (const query of ['limit=0', 'limit=101', 'limit=invalid', 'cursor=not+base64', 'unknown=1']) {
+    const response = await requestGet(origin, `/v1/users/driver_001/ratings?${query}`, { headers: driverHeaders });
+    const body = await assertContractResponse(response, 400, ratingHistory);
+    assert.equal(body.error.code, 'BAD_REQUEST');
   }
 });

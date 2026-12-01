@@ -12,7 +12,7 @@ export function createApp(dependencies: RatingRoutesDependencies) {
   app.get(['/health/live', '/health/ready'], (_request, response) => {
     response.json(health);
   });
-  app.use('/v1/trips', createRatingRouter(dependencies));
+  app.use('/v1', createRatingRouter(dependencies));
   return app;
 }
 
