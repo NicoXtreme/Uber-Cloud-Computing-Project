@@ -1,20 +1,42 @@
+import { DescribeTableCommand } from '@aws-sdk/client-dynamodb';
 import express from 'express';
 import { createRideRequestRouter, rideRequestsPath } from './http/ride-request-routes.js';
 import type { RideRoutesDependencies } from './http/ride-request-routes.js';
 import { createRideRequestDocumentClient } from './infrastructure/dynamodb.js';
-import { DynamoDbRideRequestRepository } from './infrastructure/dynamodb-ride-request-repository.js';
+import { DynamoDbRideRequestRepository, rideRequestTable } from './infrastructure/dynamodb-ride-request-repository.js';
 
 const health = { service: 'svc-02', status: 'ok' };
 
-export function createApp(dependencies: RideRoutesDependencies) {
+export function createApp(dependencies: RideRoutesDependencies & { checkReadiness?: () => Promise<boolean> }) {
   const app = express();
-  app.get(['/health/live', '/health/ready'], (_request, response) => {
+  app.get('/health/live', (_request, response) => {
     response.json(health);
+  });
+  app.get('/health/ready', async (_request, response) => {
+    try {
+      if (await dependencies.checkReadiness?.()) {
+        response.json(health);
+        return;
+      }
+    } catch {
+      // Dependency failures are reported without storage details.
+    }
+    response.status(503).json({ service: health.service, status: 'unavailable' });
   });
   app.use(rideRequestsPath, createRideRequestRouter(dependencies));
   return app;
 }
 
+const dynamodb = createRideRequestDocumentClient();
+
 export const app = createApp({
-  repository: new DynamoDbRideRequestRepository(createRideRequestDocumentClient()),
+  repository: new DynamoDbRideRequestRepository(dynamodb),
+  checkReadiness: async () => {
+    const { Table } = await dynamodb.send(new DescribeTableCommand({ TableName: rideRequestTable }));
+    return Table?.TableStatus === 'ACTIVE';
+  },
 });
+
+export function closeDynamoDb() {
+  dynamodb.destroy();
+}

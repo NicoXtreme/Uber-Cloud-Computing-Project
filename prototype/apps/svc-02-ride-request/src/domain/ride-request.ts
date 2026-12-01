@@ -108,7 +108,7 @@ function fromClock(now: Date): string {
   return now.toISOString();
 }
 
-function quoteSnapshot(value: unknown): Quote {
+export function quoteSnapshot(value: unknown): Quote {
   const quote = record(value, 'quote');
   const fare = record(quote.fare, 'quote.fare');
   if (typeof fare.currency !== 'string' || !/^[A-Z]{3}$/.test(fare.currency)) {
