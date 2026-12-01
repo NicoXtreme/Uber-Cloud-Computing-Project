@@ -50,3 +50,11 @@ The [SVC-08 OpenAPI contract](../../packages/contracts/openapi/svc-08.yaml) defi
 GET preferences returns all channels disabled when there is no saved record. PUT replaces the three channel flags using the revision read by the server and a conditional write. If two writes race on the same revision, only one succeeds. The losing request receives the contract's generic `500` because the current PUT contract does not expose a conflict status. Clients can reload preferences before deciding whether to retry.
 
 History uses the recipient index and an opaque cursor scoped to the caller. The response contains only the documented public fields. Public gateway routing, notification processing and delivery are tracked separately.
+
+## Internal simulated delivery
+
+`deliverNotification` takes a caller-supplied notification ID, recipient, type, channel, template ID and correlation ID. Callers must establish a trusted recipient context before invoking it. The use case is independent of HTTP and messaging. OTP is outside its scope.
+
+The use case reads the recipient's preferences first. An absent preference record defaults to all channels disabled. A disabled channel returns `skipped` without calling the provider or creating a message log. On an enabled channel, the use case creates a pending log, calls `SimulatedDeliveryProvider` (or an injected provider), and conditionally records `delivered` or `failed`. The simulator defaults to success for email, SMS and push and can be configured with per-channel failure outcomes. It has no network or logging side effects. Provider failures are stored without provider error details. DynamoDB errors retain the repository's typed error.
+
+Conditional creation prevents two concurrent calls with the same notification ID from both reaching the provider. That guarantee is limited to that ID and the existing log record. A crash or failed final write can leave a pending record, and a duplicate ID returns a conflict rather than resuming it. Event-level deduplication, recovery, retries and DLQ handling belong to #51.
