@@ -47,7 +47,7 @@ On SIGTERM or SIGINT, the server stops accepting new connections, allows up to f
 
 The [SVC-08 OpenAPI contract](../../packages/contracts/openapi/svc-08.yaml) defines GET and PUT notification preferences and GET delivery history under `/v1/users/{userId}`. The app requires an injected trusted Bearer verifier and limits operations to the verified user's own ID. Attempts to access another user receive `404`. The packaged app has no verifier configured and returns `401` for protected operations. Integration tests inject a verifier into an isolated loopback server and use DynamoDB Local.
 
-GET preferences returns all channels disabled when there is no saved record. PUT replaces the three channel flags using the revision read by the server and a conditional write. If two writes race on the same revision, only one succeeds. The losing request receives the contract's generic `500` because the current PUT contract does not expose a conflict status. Clients can reload preferences before deciding whether to retry.
+GET preferences returns all channels disabled when there is no saved record. PUT replaces the three channel flags using the revision read by the server and a conditional write. If two writes race on the same revision, only one succeeds. The losing request receives `409 CONFLICT` and leaves the winning preferences intact. Clients can reload preferences before deciding whether to retry. Unexpected storage failures return `500 INTERNAL_ERROR`.
 
 History uses the recipient index and an opaque cursor scoped to the caller. The response contains only the documented public fields. Public gateway routing, notification processing and delivery are tracked separately.
 

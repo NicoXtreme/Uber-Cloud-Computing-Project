@@ -169,6 +169,8 @@ paths:
           $ref: "./common.yaml#/components/responses/FORBIDDEN"
         "404":
           $ref: "./common.yaml#/components/responses/NOT_FOUND"
+        "409":
+          $ref: "./common.yaml#/components/responses/CONFLICT"
         "422":
           $ref: "./common.yaml#/components/responses/VALIDATION_FAILED"
         "429":
