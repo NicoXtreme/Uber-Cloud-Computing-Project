@@ -6,9 +6,14 @@
     "dev": "tsx watch --env-file-if-exists=../../.env src/server.ts",
     "build": "tsc -b",
     "start": "node --env-file-if-exists=../../.env dist/server.js",
+    "db:migrate": "node --env-file-if-exists=../../.env scripts/migrate.mjs",
     "test": "npm run build && node --test test/*.test.mjs"
   },
   "dependencies": {
-    "express": "^5.1.0"
+    "express": "^5.1.0",
+    "pg": "^8.13.1"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.11.10"
   }
 }
