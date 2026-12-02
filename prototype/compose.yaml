@@ -6,6 +6,13 @@ x-local-healthcheck: &local-healthcheck
   retries: 12
   start_period: 10s
 
+x-full-runtime: &full-runtime
+  profiles: [full]
+  networks: [local]
+  healthcheck:
+    <<: *local-healthcheck
+    test: [CMD, node, -e, "fetch('http://127.0.0.1:' + process.env.HEALTH_PORT + '/health/live').then(r => { if (!r.ok) process.exitCode = 1 }).catch(() => { process.exitCode = 1 })"]
+
 services:
   postgres:
     image: postgis/postgis:17-3.5
@@ -106,6 +113,101 @@ services:
       SVC_08_PORT: "${SVC_08_PORT:-3008}"
       SVC_08_DYNAMODB_ENDPOINT: http://dynamodb-local:8000
     networks: [local]
+    depends_on:
+      dynamodb-local:
+        condition: service_healthy
+
+  svc-01:
+    <<: *full-runtime
+    build:
+      context: .
+      dockerfile: infra/local/compose/service.Dockerfile
+      args:
+        SERVICE_PATH: apps/svc-01-account-and-driver
+    environment:
+      HOST: "0.0.0.0"
+      SVC_01_PORT: "3001"
+      HEALTH_PORT: "3001"
+      SVC_01_PG_HOST: postgres
+      SVC_01_PG_PORT: "5432"
+      LOCAL_SVC_01_PASSWORD: ${LOCAL_SVC_01_PASSWORD:-local-svc01-only}
+      SVC_01_JWT_SECRET: ${SVC_01_JWT_SECRET:-}
+      SVC_01_JWT_ISSUER: ${SVC_01_JWT_ISSUER:-svc-01}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  svc-03:
+    <<: *full-runtime
+    build:
+      context: .
+      dockerfile: infra/local/compose/service.Dockerfile
+      args:
+        SERVICE_PATH: apps/svc-03-matching-and-dispatch
+    environment:
+      HOST: "0.0.0.0"
+      SVC_03_PORT: "3003"
+      HEALTH_PORT: "3003"
+
+  svc-04:
+    <<: *full-runtime
+    build:
+      context: .
+      dockerfile: infra/local/compose/service.Dockerfile
+      args:
+        SERVICE_PATH: apps/svc-04-trip-and-tracking
+    environment:
+      HOST: "0.0.0.0"
+      SVC_04_PORT: "3004"
+      HEALTH_PORT: "3004"
+      SVC_04_DYNAMODB_ENDPOINT: http://dynamodb-local:8000
+    depends_on:
+      dynamodb-local:
+        condition: service_healthy
+
+  svc-05:
+    <<: *full-runtime
+    build:
+      context: .
+      dockerfile: infra/local/compose/service.Dockerfile
+      args:
+        SERVICE_PATH: apps/svc-05-pricing-and-geospatial
+    environment:
+      HOST: "0.0.0.0"
+      SVC_05_PORT: "3005"
+      HEALTH_PORT: "3005"
+
+  svc-06:
+    <<: *full-runtime
+    build:
+      context: .
+      dockerfile: infra/local/compose/service.Dockerfile
+      args:
+        SERVICE_PATH: apps/svc-06-payment-and-settlement
+    environment:
+      HOST: "0.0.0.0"
+      SVC_06_PORT: "3006"
+      HEALTH_PORT: "3006"
+      SVC_06_PG_HOST: postgres
+      SVC_06_PG_PORT: "5432"
+      LOCAL_SVC_06_PASSWORD: ${LOCAL_SVC_06_PASSWORD:-local-svc06-only}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  svc-07:
+    <<: *full-runtime
+    build:
+      context: .
+      dockerfile: infra/local/compose/service.Dockerfile
+      args:
+        SERVICE_PATH: apps/svc-07-feedback-and-safety
+    environment:
+      HOST: "0.0.0.0"
+      SVC_07_PORT: "3007"
+      HEALTH_PORT: "3007"
+      SVC_07_DYNAMODB_ENDPOINT: http://dynamodb-local:8000
+      SVC_04_BASE_URL: http://svc-04:3004
     depends_on:
       dynamodb-local:
         condition: service_healthy
