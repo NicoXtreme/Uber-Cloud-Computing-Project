@@ -48,3 +48,49 @@ test('ElasticMQ redelivery leaves one recipient-scoped DynamoDB notification for
   assert.equal(items[0].status, 'delivered');
   assert.equal(items[0].correlationId, event.correlationId);
 });
+
+test('ElasticMQ redrives a permanent failure without a second provider attempt', async (t) => {
+  const recipientId = randomUUID();
+  const access = { recipientId };
+  const client = createNotificationDocumentClient();
+  const logs = new DynamoDbMessageLogRepository(client);
+  const preferences = new DynamoDbNotificationPreferencesRepository(client);
+  const sqs = createLocalSqs(process.env.SQS_ENDPOINT ?? 'http://127.0.0.1:9324');
+  const keys = [`preferences#${recipientId}`];
+  t.after(async () => {
+    try {
+      await Promise.all(keys.map((notification_id) => client.send(new DeleteCommand({
+        TableName: notificationTable, Key: { notification_id },
+      }))));
+    } finally { client.destroy(); }
+  });
+  await preferences.save(access, { email: true, sms: false, push: false }, null);
+  const event = {
+    version: 1, eventId: randomUUID(), occurredAt: new Date().toISOString(),
+    type: 'PaymentFailed', source: 'svc-06', correlationId: 'payment-redrive-test',
+    data: { paymentId: 'payment-1', tripId: 'trip-1', riderId: recipientId, failureCode: 'DECLINED' },
+  };
+  let calls = 0;
+  const dependencies = { logs, preferences, provider: { async deliver() { calls++; return 'failed'; } } };
+  const delays = [];
+  async function immediateVisibility(operation, input) {
+    if (operation === 'ChangeMessageVisibility') {
+      delays.push(input.VisibilityTimeout);
+      return sqs(operation, { ...input, VisibilityTimeout: 0 });
+    }
+    return sqs(operation, input);
+  }
+  await publishLocalEvent(sqs, event);
+  for (let attempt = 0; attempt < 4; attempt++) await pollNotificationEvents(immediateVisibility, dependencies);
+  const { QueueUrl } = await sqs('GetQueueUrl', { QueueName: 'svc-08-dlq' });
+  const { Messages = [] } = await sqs('ReceiveMessage', { QueueUrl, WaitTimeSeconds: 2 });
+  assert.equal(Messages.length, 1);
+  assert.deepEqual(JSON.parse(Messages[0].Body), event);
+  await sqs('DeleteMessage', { QueueUrl, ReceiptHandle: Messages[0].ReceiptHandle });
+  const { items } = await logs.list(access);
+  keys.push(...items.map(({ id }) => id));
+  assert.equal(calls, 1);
+  assert.deepEqual(delays, [5, 10, 20]);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].status, 'failed');
+});
