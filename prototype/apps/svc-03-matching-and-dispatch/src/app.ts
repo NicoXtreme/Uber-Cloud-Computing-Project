@@ -1,6 +1,7 @@
 import express from 'express';
 import { addDispatchTrace, sendDispatchError } from './http/errors.js';
 import { createAvailabilityRouter } from './http/availability-routes.js';
+import { createMatchingRouter } from './http/matching-routes.js';
 import type { AvailabilityStore } from './infrastructure/redis-availability-store.js';
 
 const health = { service: 'svc-03', status: 'ok' };
@@ -30,6 +31,7 @@ export function createApp(dependencies: AppDependencies = {}) {
       ttlSeconds: dependencies.availabilityTtlSeconds,
       isEligible: dependencies.isDriverEligible,
     }));
+    app.use('/v1', createMatchingRouter(dependencies.availabilityStore));
   }
   app.use(sendDispatchError);
   return app;

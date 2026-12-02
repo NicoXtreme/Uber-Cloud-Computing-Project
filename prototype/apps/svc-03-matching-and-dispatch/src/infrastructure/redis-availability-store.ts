@@ -1,12 +1,14 @@
 import { createClient } from 'redis';
 import { DispatchError } from '../domain/errors.js';
 import type { Coordinate, DriverAvailability } from '../domain/availability.js';
+import type { CandidateDriver } from '../domain/candidate.js';
 
 export interface AvailabilityStore {
   setAvailable(driverId: string, location: Coordinate, ttlSeconds: number): Promise<DriverAvailability>;
   setUnavailable(driverId: string): Promise<DriverAvailability>;
   get(driverId: string): Promise<DriverAvailability | null>;
   isActiveAndEligible(driverId: string, eligible: boolean): Promise<boolean>;
+  findNearby(center: Coordinate, radiusKm: number, limit: number): Promise<CandidateDriver[]>;
   close(): Promise<void>;
 }
 
@@ -71,6 +73,32 @@ export class RedisAvailabilityStore implements AvailabilityStore {
     if (!eligible) return false;
     const record = await this.get(driverId);
     return record?.available === true;
+  }
+
+  async findNearby(center: Coordinate, radiusKm: number, limit: number): Promise<CandidateDriver[]> {
+    if (!Number.isFinite(radiusKm) || radiusKm <= 0) {
+      throw new DispatchError('validation_failed', 'radiusKm must be positive.');
+    }
+    if (!Number.isInteger(limit) || limit <= 0) {
+      throw new DispatchError('validation_failed', 'limit must be a positive integer.');
+    }
+    const rows = await this.client.geoSearchWith(
+      GEO_KEY,
+      { longitude: center.longitude, latitude: center.latitude },
+      { radius: radiusKm, unit: 'km' },
+      ['WITHDIST'] as any,
+      { SORT: 'ASC', COUNT: { value: limit } } as any,
+    ) as unknown as Array<{ member: string; distance: string | number }>;
+    const candidates: CandidateDriver[] = [];
+    for (const row of rows) {
+      const active = await this.get(row.member);
+      if (!active) continue;
+      const distanceKm = Number(row.distance);
+      if (!Number.isFinite(distanceKm)) continue;
+      candidates.push({ driverId: row.member, distanceKm });
+    }
+    candidates.sort((a, b) => a.distanceKm - b.distanceKm || a.driverId.localeCompare(b.driverId));
+    return candidates.slice(0, limit);
   }
 
   async close(): Promise<void> {
