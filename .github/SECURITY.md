@@ -4,10 +4,9 @@ Alcance mínimo de la postura de seguridad del prototipo (Delivery 4). Aplica a 
 
 ## Auditoría de dependencias
 
-El workflow `.github/workflows/security.yml` ejecuta dos controles en cada PR a `main` y en cada push a `main`:
+El workflow `.github/workflows/security.yml` ejecuta en cada PR a `main` y en cada push a `main`:
 
-1. `npm audit --audit-level=high` sobre `prototype/` — falla el job ante vulnerabilidades `high` o `critical`.
-2. `actions/dependency-review-action@v4` en PRs — reporta dependencias añadidas o actualizadas con severidad `high`+ y falla el job si las detecta.
+- `npm audit --audit-level=high` sobre `prototype/` — falla el job ante vulnerabilidades `high` o `critical`.
 
 ### Tratamiento de hallazgos
 
@@ -19,7 +18,7 @@ El workflow `.github/workflows/security.yml` ejecuta dos controles en cada PR a 
 
 ## Permisos de workflows
 
-Todos los workflows de este repositorio declaran `permissions: contents: read` a nivel de workflow. Esto reduce el token `GITHUB_TOKEN` al mínimo necesario para checkout y para que `dependency-review-action` lea metadata del PR. Ningún workflow actual requiere escritura sobre el repositorio.
+Todos los workflows de este repositorio declaran `permissions: contents: read` a nivel de workflow. Esto reduce el token `GITHUB_TOKEN` al mínimo necesario para checkout. Ningún workflow actual requiere escritura sobre el repositorio.
 
 ## Manejo de secretos
 
