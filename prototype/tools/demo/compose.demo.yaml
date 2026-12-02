@@ -1,0 +1,8 @@
+# Compose override that activates the local-demo wiring on SVC-02 for the
+# ride request vertical slice (issue #13).
+# Usage: docker compose -f compose.yaml -f tools/demo/compose.demo.yaml --profile minimal up -d --wait
+
+services:
+  svc-02:
+    environment:
+      SVC_02_LOCAL_DEMO: "1"
