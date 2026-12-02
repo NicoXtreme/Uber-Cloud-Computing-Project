@@ -12,6 +12,7 @@ for (const entry of entries.filter((entry) => entry.isDirectory())) {
     const service = entry.name.slice(0, 6);
     const appUrl = new URL(`${entry.name}/dist/app.js`, appsUrl);
     const { default: { app, createApp } } = await import(appUrl.href);
+    const isAccount = service === 'svc-01';
     const isRideRequest = service === 'svc-02';
     const isNotification = service === 'svc-08';
     let dependencyReady = true;
@@ -20,6 +21,10 @@ for (const entry of entries.filter((entry) => entry.isDirectory())) {
       return true;
     };
     let healthApp = app;
+    if (isAccount) healthApp = createApp({
+      users: {}, checkReadiness,
+      tokens: { secret: 'x'.repeat(32), issuer: 'test', accessTtlSeconds: 60, refreshTtlSeconds: 60 },
+    });
     if (isRideRequest) healthApp = createApp({ repository: {}, checkReadiness });
     if (isNotification) healthApp = createApp(checkReadiness);
     const server = healthApp.listen(0, '127.0.0.1');
@@ -34,7 +39,7 @@ for (const entry of entries.filter((entry) => entry.isDirectory())) {
       assert.equal(response.status, 200);
       assert.deepEqual(await response.json(), { service, status: 'ok' });
     }
-    if (isRideRequest || isNotification) {
+    if (isAccount || isRideRequest || isNotification) {
       dependencyReady = false;
       const ready = await globalThis.fetch(new URL('/health/ready', origin));
       assert.equal(ready.status, 503);
