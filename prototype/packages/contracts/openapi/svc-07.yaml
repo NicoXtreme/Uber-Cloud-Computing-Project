@@ -198,6 +198,7 @@ paths:
     post:
       operationId: "reportIncident"
       summary: "Report a safety incident"
+      description: "Riders and drivers who participated in the trip may create a report. Only its reporter or an agent may retrieve it."
       parameters:
         - $ref: "./common.yaml#/components/parameters/CorrelationId"
       requestBody:
@@ -206,6 +207,7 @@ paths:
           "application/json":
             schema:
               type: "object"
+              additionalProperties: false
               required: ["tripId","category","description"]
               properties:
                 tripId:
@@ -230,6 +232,7 @@ paths:
             "application/json":
               schema:
                 type: "object"
+                additionalProperties: false
                 required: ["id","tripId","category","status"]
                 properties:
                   id:
@@ -261,6 +264,7 @@ paths:
     get:
       operationId: "getIncident"
       summary: "Get incident status"
+      description: "Only the reporting user or an agent may retrieve a report. Other users receive not found to avoid revealing its existence."
       parameters:
         - $ref: "./common.yaml#/components/parameters/CorrelationId"
         - name: "id"
@@ -281,6 +285,7 @@ paths:
             "application/json":
               schema:
                 type: "object"
+                additionalProperties: false
                 required: ["id","tripId","category","status"]
                 properties:
                   id:
@@ -310,6 +315,7 @@ paths:
     post:
       operationId: "openSupportTicket"
       summary: "Open a support case"
+      description: "Riders and drivers may create tickets. If a trip is supplied, the caller must be one of its participants."
       parameters:
         - $ref: "./common.yaml#/components/parameters/CorrelationId"
       requestBody:
@@ -318,6 +324,7 @@ paths:
           "application/json":
             schema:
               type: "object"
+              additionalProperties: false
               required: ["category","description"]
               properties:
                 tripId:
@@ -342,9 +349,12 @@ paths:
             "application/json":
               schema:
                 type: "object"
+                additionalProperties: false
                 required: ["id","category","status"]
                 properties:
                   id:
+                    $ref: "./common.yaml#/components/schemas/ResourceId"
+                  tripId:
                     $ref: "./common.yaml#/components/schemas/ResourceId"
                   category:
                     type: "string"
@@ -369,6 +379,7 @@ paths:
     get:
       operationId: "getSupportTicket"
       summary: "Get support ticket status"
+      description: "Only the reporting user or an agent may retrieve a ticket. Other users receive not found to avoid revealing its existence."
       parameters:
         - $ref: "./common.yaml#/components/parameters/CorrelationId"
         - name: "id"
@@ -389,9 +400,12 @@ paths:
             "application/json":
               schema:
                 type: "object"
+                additionalProperties: false
                 required: ["id","category","status"]
                 properties:
                   id:
+                    $ref: "./common.yaml#/components/schemas/ResourceId"
+                  tripId:
                     $ref: "./common.yaml#/components/schemas/ResourceId"
                   category:
                     type: "string"
@@ -412,10 +426,11 @@ paths:
           $ref: "./common.yaml#/components/responses/RATE_LIMITED"
         "500":
           $ref: "./common.yaml#/components/responses/INTERNAL_ERROR"
-  "/v1/agent/incidents/{id}":
+  "/v1/agent/support-tickets/{id}":
     patch:
-      operationId: "updateIncident"
-      summary: "Assign, escalate or resolve an incident"
+      operationId: "updateSupportTicket"
+      summary: "Move a support ticket through its agent workflow"
+      description: "Only agents may move an open ticket to in_progress or resolved, or an in_progress ticket to resolved."
       x-access: "agent"
       parameters:
         - $ref: "./common.yaml#/components/parameters/CorrelationId"
@@ -431,6 +446,75 @@ paths:
           "application/json":
             schema:
               type: "object"
+              additionalProperties: false
+              required: ["status"]
+              properties:
+                status:
+                  type: "string"
+                  enum: ["in_progress","resolved"]
+                assigneeId:
+                  $ref: "./common.yaml#/components/schemas/ResourceId"
+      responses:
+        "200":
+          description: "The updated support ticket."
+          headers:
+            X-Request-ID:
+              $ref: "./common.yaml#/components/headers/RequestId"
+            X-Correlation-ID:
+              $ref: "./common.yaml#/components/headers/CorrelationId"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                additionalProperties: false
+                required: ["id","category","status"]
+                properties:
+                  id:
+                    $ref: "./common.yaml#/components/schemas/ResourceId"
+                  tripId:
+                    $ref: "./common.yaml#/components/schemas/ResourceId"
+                  category:
+                    type: "string"
+                    minLength: 1
+                    maxLength: 1000
+                  status:
+                    type: "string"
+                    enum: ["open","in_progress","resolved"]
+        "400":
+          $ref: "./common.yaml#/components/responses/BAD_REQUEST"
+        "401":
+          $ref: "./common.yaml#/components/responses/UNAUTHENTICATED"
+        "403":
+          $ref: "./common.yaml#/components/responses/FORBIDDEN"
+        "404":
+          $ref: "./common.yaml#/components/responses/NOT_FOUND"
+        "409":
+          $ref: "./common.yaml#/components/responses/CONFLICT"
+        "422":
+          $ref: "./common.yaml#/components/responses/VALIDATION_FAILED"
+        "500":
+          $ref: "./common.yaml#/components/responses/INTERNAL_ERROR"
+  "/v1/agent/incidents/{id}":
+    patch:
+      operationId: "updateIncident"
+      summary: "Assign, escalate or resolve an incident"
+      description: "Only agents may move an open report to assigned, escalated or resolved; assigned reports may be escalated or resolved, and escalated reports may be reassigned or resolved."
+      x-access: "agent"
+      parameters:
+        - $ref: "./common.yaml#/components/parameters/CorrelationId"
+        - name: "id"
+          in: "path"
+          required: true
+          description: "Opaque resource identifier."
+          schema:
+            $ref: "./common.yaml#/components/schemas/ResourceId"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              additionalProperties: false
               required: ["status"]
               properties:
                 status:
@@ -450,6 +534,7 @@ paths:
             "application/json":
               schema:
                 type: "object"
+                additionalProperties: false
                 required: ["id","tripId","category","status"]
                 properties:
                   id:

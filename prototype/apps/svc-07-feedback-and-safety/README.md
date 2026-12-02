@@ -15,6 +15,19 @@ The storage key is derived from the trip ID and author ID, and a conditional wri
 Duplicate ratings return `409 CONFLICT`; malformed values return `422 VALIDATION_FAILED`. Missing or inaccessible trips return `404`, and trips that have not completed return `409`.
 An empty summary returns `average: null` and `count: 0`. History cursors are bound to their recipient, and pages contain at most 100 records.
 
+## Safety reports and support tickets
+
+| Method | Path | Allowed Roles | Description |
+| --- | --- | --- | --- |
+| `POST` | `/v1/incidents` | `rider`, `driver` (trip participant) | Create a safety report in `open` state |
+| `GET` | `/v1/incidents/{id}` | Reporter or `agent` | Read report status and category |
+| `PATCH` | `/v1/agent/incidents/{id}` | `agent` | Assign, escalate or resolve a report |
+| `POST` | `/v1/support-tickets` | `rider`, `driver` | Create a support ticket in `open` state; an optional trip must belong to the caller |
+| `GET` | `/v1/support-tickets/{id}` | Reporter or `agent` | Read ticket status and category |
+| `PATCH` | `/v1/agent/support-tickets/{id}` | `agent` | Move an open ticket to `in_progress` or `resolved`, then resolve it |
+
+Third-party reads return `404` to avoid disclosing whether a case exists. Agents may read and transition cases. Updates use a conditional DynamoDB write against the expected current state, so concurrent transitions cannot overwrite each other. Descriptions and reporter identifiers are stored in the SVC-07 table but are not returned by the case endpoints; request bodies and raw storage errors are not logged or echoed.
+
 ## Local configuration
 
 - `SVC_07_DYNAMODB_ENDPOINT` defaults to `http://127.0.0.1:8000` and only accepts a local DynamoDB HTTP origin.
