@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';
 import test, { before, after } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath, URL } from 'node:url';
 import { promisify } from 'node:util';
 import { chargeTrip } from '../dist/application/charge-trip.js';
@@ -59,7 +60,7 @@ test('chargeTrip: two concurrent attempts with the same (tripId, key) yield exac
     async charge() {
       calls += 1;
       // Yield to maximize the chance both transactions are in flight.
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await sleep(20);
       return { outcome: 'approved', providerReference: `sim_${calls}` };
     },
   };

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { randomUUID } from 'node:crypto';
+import { setImmediate as yieldMicrotask } from 'node:timers/promises';
 import { PaymentRepositoryError } from '../dist/domain/errors.js';
 import { chargeTrip, statusAfter } from '../dist/application/charge-trip.js';
 import { SimulatedPaymentProvider } from '../dist/infrastructure/simulated-payment-provider.js';
@@ -56,7 +57,7 @@ test('chargeTrip: replaying with the same idempotency key does not call the prov
   const { store, events } = createInMemoryStore();
   let calls = 0;
   const provider = {
-    async charge(request) {
+    async charge() {
       calls += 1;
       return { outcome: 'approved', providerReference: `sim_${calls}` };
     },
@@ -91,7 +92,7 @@ test('chargeTrip: concurrent attempts with the same key yield one effective char
   const provider = {
     async charge() {
       calls += 1;
-      await new Promise((resolve) => setImmediate(resolve));
+      await yieldMicrotask();
       return { outcome: 'approved', providerReference: `sim_${calls}` };
     },
   };
