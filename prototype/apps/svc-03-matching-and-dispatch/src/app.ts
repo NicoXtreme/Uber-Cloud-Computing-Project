@@ -2,12 +2,15 @@ import express from 'express';
 import { addDispatchTrace, sendDispatchError } from './http/errors.js';
 import { createAvailabilityRouter } from './http/availability-routes.js';
 import { createMatchingRouter } from './http/matching-routes.js';
+import { createOfferRouter } from './http/offer-routes.js';
 import type { AvailabilityStore } from './infrastructure/redis-availability-store.js';
+import type { OfferStore } from './infrastructure/redis-offer-store.js';
 
 const health = { service: 'svc-03', status: 'ok' };
 
 export interface AppDependencies {
   readonly availabilityStore?: AvailabilityStore;
+  readonly offerStore?: OfferStore;
   readonly checkReadiness?: () => Promise<boolean>;
   readonly availabilityTtlSeconds?: number;
   readonly isDriverEligible?: (driverId: string) => Promise<boolean>;
@@ -32,6 +35,9 @@ export function createApp(dependencies: AppDependencies = {}) {
       isEligible: dependencies.isDriverEligible,
     }));
     app.use('/v1', createMatchingRouter(dependencies.availabilityStore));
+  }
+  if (dependencies.offerStore) {
+    app.use('/v1', createOfferRouter(dependencies.offerStore));
   }
   app.use(sendDispatchError);
   return app;
