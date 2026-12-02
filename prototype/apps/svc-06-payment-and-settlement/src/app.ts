@@ -23,8 +23,12 @@ export function createApp(dependencies: AppDependencies = {}) {
     response.json(health);
   });
   app.get('/health/ready', async (_request, response) => {
+    if (!dependencies.checkReadiness) {
+      response.json(health);
+      return;
+    }
     try {
-      if (await dependencies.checkReadiness?.()) {
+      if (await dependencies.checkReadiness()) {
         response.json(health);
         return;
       }
