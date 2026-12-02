@@ -1,0 +1,11 @@
+.git
+.github
+**/node_modules
+**/dist
+**/coverage
+**/.env
+**/.env.*
+**/npm-debug.log*
+**/Dockerfile
+**/*.md
+prototype/infra/cdk/cdk.out

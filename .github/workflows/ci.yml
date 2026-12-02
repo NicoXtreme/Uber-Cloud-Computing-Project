@@ -71,3 +71,85 @@ jobs:
 
       - name: Synthesize CloudFormation templates
         run: npm run synth
+  docker-images:
+    name: Docker build and smoke (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: svc-01
+            dockerfile: apps/svc-01-account-and-driver/Dockerfile
+            port: 3001
+            port_env: SVC_01_PORT
+            env: "SVC_01_JWT_SECRET=local-smoke-test-secret-32chars!!"
+          - service: svc-02
+            dockerfile: apps/svc-02-ride-request/Dockerfile
+            port: 3002
+            port_env: SVC_02_PORT
+            env: "SVC_02_LOCAL_DEMO=1"
+          - service: svc-03
+            dockerfile: apps/svc-03-matching-and-dispatch/Dockerfile
+            port: 3003
+            port_env: SVC_03_PORT
+            env: ""
+          - service: svc-04
+            dockerfile: apps/svc-04-trip-and-tracking/Dockerfile
+            port: 3004
+            port_env: SVC_04_PORT
+            env: ""
+          - service: svc-05
+            dockerfile: apps/svc-05-pricing-and-geospatial/Dockerfile
+            port: 3005
+            port_env: SVC_05_PORT
+            env: ""
+          - service: svc-06
+            dockerfile: apps/svc-06-payment-and-settlement/Dockerfile
+            port: 3006
+            port_env: SVC_06_PORT
+            env: ""
+          - service: svc-07
+            dockerfile: apps/svc-07-feedback-and-safety/Dockerfile
+            port: 3007
+            port_env: SVC_07_PORT
+            env: ""
+          - service: svc-08
+            dockerfile: apps/svc-08-notifications/Dockerfile
+            port: 3008
+            port_env: SVC_08_PORT
+            env: ""
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build image
+        run: |
+          docker build \
+            -f prototype/${{ matrix.dockerfile }} \
+            -t uber-prototype/${{ matrix.service }}:ci \
+            prototype
+
+      - name: Smoke test health endpoint
+        run: |
+          set -euo pipefail
+          ENV_ARGS="-e HOST=0.0.0.0 -e ${{ matrix.port_env }}=${{ matrix.port }}"
+          if [ -n "${{ matrix.env }}" ]; then
+            for kv in ${{ matrix.env }}; do
+              ENV_ARGS="$ENV_ARGS -e $kv"
+            done
+          fi
+          CONTAINER_ID=$(docker run -d --rm $ENV_ARGS -p 127.0.0.1:${{ matrix.port }}:${{ matrix.port }} uber-prototype/${{ matrix.service }}:ci)
+          cleanup() { docker logs "$CONTAINER_ID" || true; docker stop "$CONTAINER_ID" >/dev/null 2>&1 || true; }
+          trap cleanup EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS "http://127.0.0.1:${{ matrix.port }}/health/live" >/dev/null; then
+              echo "healthcheck ok for ${{ matrix.service }}"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "healthcheck failed for ${{ matrix.service }}"
+          exit 1
