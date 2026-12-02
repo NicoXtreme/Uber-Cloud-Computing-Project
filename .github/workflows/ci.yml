@@ -38,3 +38,36 @@ jobs:
 
       - name: Test
         run: npm test
+
+  cdk-infra:
+    name: CDK offline validation
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: prototype/infra/cdk
+    env:
+      CDK_DISABLE_VERSION_CHECK: '1'
+      CDK_DEFAULT_ACCOUNT: '123456789012'
+      CDK_DEFAULT_REGION: 'us-east-1'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: prototype/infra/cdk/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Test template assertions
+        run: npm run test:templates
+
+      - name: Synthesize CloudFormation templates
+        run: npm run synth
