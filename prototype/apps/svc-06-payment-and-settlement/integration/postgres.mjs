@@ -20,7 +20,7 @@ const pool = createPaymentPool();
 
 before(async () => {
   await run(process.execPath, [migrateScript], { timeout: 15_000, env: process.env });
-  await pool.query('TRUNCATE TABLE payment_orders RESTART IDENTITY');
+  await pool.query('TRUNCATE TABLE payment_events, payment_orders RESTART IDENTITY CASCADE');
 });
 
 after(async () => {
