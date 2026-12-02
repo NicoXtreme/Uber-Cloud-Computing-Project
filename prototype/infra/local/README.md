@@ -30,7 +30,7 @@ docker compose --profile full stop
 
 Host ports are bound to loopback. On the shared Docker network, use `postgres:5432`, `http://dynamodb-local:8000`, `redis:6379`, and `SQS_ENDPOINT=http://elasticmq:9324`. For clients on the host, use `127.0.0.1` and the published ports. Update the corresponding client endpoint if you override a published port. The app-level `HOST` controls the application's listen address. Use `0.0.0.0` for a future containerized app that must accept traffic from other containers.
 
-PostgreSQL and DynamoDB use named volumes. Both `docker compose --profile full stop` and `docker compose --profile full down` preserve those named volumes. On startup, PostgreSQL uses `POSTGRES_PASSWORD` when initializing an empty data directory. Reuse its existing administrator password when attaching an existing volume. Redis holds transient driver availability and clears it on container recreation. The ElasticMQ container runs the upstream default configuration, which advertises `localhost` in generated queue URLs. Queue definitions, dead-letter queues, routing, the advertised address for Docker clients, and queue persistence are handled separately.
+PostgreSQL and DynamoDB use named volumes. Both `docker compose --profile full stop` and `docker compose --profile full down` preserve those named volumes. On startup, PostgreSQL uses `POSTGRES_PASSWORD` when initializing an empty data directory. Reuse its existing administrator password when attaching an existing volume. Redis holds transient driver availability and clears it on container recreation. ElasticMQ loads the [local queue and DLQ configuration](elasticmq/README.md) and derives returned queue URLs from the incoming address. Its messages are currently held in memory.
 
 For a disposable test project, select a unique project name before startup. After confirming that the identified containers and volumes contain only disposable test data, explicitly remove that project's volumes with:
 
@@ -38,7 +38,7 @@ For a disposable test project, select a unique project name before startup. Afte
 docker compose -p d4-disposable-test --profile full down --volumes
 ```
 
-The [gateway guide](traefik/README.md) documents the public SVC-02 routes and routing checks. The full client-to-worker demonstration also requires trusted authentication, the queue topology, and a worker.
+The [gateway guide](traefik/README.md) documents the public SVC-02 routes and routing checks. The [demo worker guide](demo-worker/README.md) covers the independent queue consumer. The end-to-end demonstration still requires trusted authentication, live Pricing and integrated orchestration.
 
 ## Standalone containers
 
