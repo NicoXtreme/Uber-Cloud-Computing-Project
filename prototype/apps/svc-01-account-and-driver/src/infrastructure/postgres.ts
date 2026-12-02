@@ -1,0 +1,27 @@
+import { Pool, type PoolConfig } from 'pg';
+
+export function postgresConfig(env: NodeJS.ProcessEnv = process.env): PoolConfig {
+  const host = env.SVC_01_PG_HOST ?? '127.0.0.1';
+  const port = Number(env.SVC_01_PG_PORT ?? 5432);
+  const user = env.SVC_01_PG_USER ?? 'svc_01';
+  const database = env.SVC_01_PG_DATABASE ?? 'svc_01';
+  const password = env.SVC_01_PG_PASSWORD ?? env.LOCAL_SVC_01_PASSWORD ?? 'local-svc01-only';
+  if (!Number.isInteger(port) || port <= 0 || port > 65_535) {
+    throw new Error('SVC_01_PG_PORT must be a positive integer below 65536.');
+  }
+  return {
+    host,
+    port,
+    user,
+    database,
+    password,
+    max: 10,
+    idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 3_000,
+    statement_timeout: 10_000,
+  };
+}
+
+export function createAccountPool(env: NodeJS.ProcessEnv = process.env): Pool {
+  return new Pool(postgresConfig(env));
+}
