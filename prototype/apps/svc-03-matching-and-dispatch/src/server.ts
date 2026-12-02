@@ -1,8 +1,42 @@
-import { app } from './app.js';
+import { createApp } from './app.js';
+import { createRedisClient, redisUrlFromEnv } from './infrastructure/redis.js';
+import { RedisAvailabilityStore } from './infrastructure/redis-availability-store.js';
 
 const host = process.env.HOST ?? '127.0.0.1';
 const port = Number(process.env.SVC_03_PORT ?? 3003);
+const ttlSeconds = Number(process.env.SVC_03_AVAILABILITY_TTL_SECONDS ?? 60);
 
-app.listen(port, host, () => {
-  console.info(`SVC-03 listening on ${host}:${port}`);
+async function main() {
+  const client = await createRedisClient();
+  const store = new RedisAvailabilityStore(client);
+  const app = createApp({
+    availabilityStore: store,
+    availabilityTtlSeconds: ttlSeconds,
+    checkReadiness: async () => (await client.ping()) === 'PONG',
+  });
+
+  const server = app.listen(port, host, () => {
+    console.info(`SVC-03 listening on ${host}:${port}`);
+  });
+
+  const shutdown = () => {
+    process.off('SIGINT', shutdown);
+    process.off('SIGTERM', shutdown);
+    const timeout = setTimeout(() => server.closeAllConnections(), 5000).unref();
+    server.close((error) => {
+      clearTimeout(timeout);
+      void store.close();
+      if (error) {
+        console.error('SVC-03 could not close the HTTP server cleanly');
+        process.exitCode = 1;
+      }
+    });
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+}
+
+main().catch((error) => {
+  console.error('SVC-03 failed to start', error);
+  process.exitCode = 1;
 });
