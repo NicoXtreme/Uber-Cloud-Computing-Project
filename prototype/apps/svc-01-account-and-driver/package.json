@@ -7,7 +7,7 @@
     "build": "tsc -b",
     "start": "node --env-file-if-exists=../../.env dist/server.js",
     "db:migrate": "node --env-file-if-exists=../../.env scripts/migrate.mjs",
-    "test:integration": "npm run build && node --env-file-if-exists=../../.env --test --test-concurrency=1 integration/postgres.mjs integration/http.mjs"
+    "test:integration": "npm run build && node --env-file-if-exists=../../.env --test --test-concurrency=1 integration/postgres.mjs integration/http.mjs integration/driver-applications.mjs"
   },
   "dependencies": {
     "express": "^5.1.0",
