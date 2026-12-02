@@ -14,6 +14,8 @@ export interface AppDependencies {
   readonly checkReadiness?: () => Promise<boolean>;
   readonly availabilityTtlSeconds?: number;
   readonly isDriverEligible?: (driverId: string) => Promise<boolean>;
+  readonly publishEvent?: (event: unknown) => Promise<void>;
+  readonly getRequestContext?: (rideRequestId: string) => Promise<{ riderId: string; correlationId: string; causationId?: string; quoteId?: string } | null>;
 }
 
 export function createApp(dependencies: AppDependencies = {}) {
@@ -37,7 +39,11 @@ export function createApp(dependencies: AppDependencies = {}) {
     app.use('/v1', createMatchingRouter(dependencies.availabilityStore));
   }
   if (dependencies.offerStore) {
-    app.use('/v1', createOfferRouter(dependencies.offerStore));
+    app.use('/v1', createOfferRouter({
+      store: dependencies.offerStore,
+      publish: dependencies.publishEvent,
+      getRequestContext: dependencies.getRequestContext,
+    }));
   }
   app.use(sendDispatchError);
   return app;
