@@ -7,15 +7,17 @@ import { TripRatingRepositoryError } from '../domain/rating-repository.js';
 import type { TripRatingRepository } from '../domain/rating-repository.js';
 import { TripLookupError } from '../infrastructure/trip-http-client.js';
 import type { TripLookup } from '../infrastructure/trip-http-client.js';
+import { authenticateBearer, AuthenticationError } from './auth.js';
+import type { BearerTokenVerifier } from './auth.js';
 
 export const ratingPath = '/v1/trips';
 
-export type VerifiedPrincipal = Readonly<{ subject: string; role: string }>;
+export type { VerifiedPrincipal } from './auth.js';
 
 export type RatingRoutesDependencies = Readonly<{
   ratings: TripRatingRepository;
   getTrip: TripLookup;
-  verifyBearerToken?: (token: string) => Promise<VerifiedPrincipal | null>;
+  verifyBearerToken?: BearerTokenVerifier;
 }>;
 
 const errors = {
@@ -172,6 +174,8 @@ function sendError(error: unknown, _request: Request, response: RatingResponse, 
     status = error.code === 'conflict' ? 409 : error.code === 'invalid_cursor' ? 400 : 500;
   } else if (error instanceof TripLookupError) {
     status = error.code === 'not_found' ? 404 : 503;
+  } else if (error instanceof AuthenticationError) {
+    status = error.code === 'unauthenticated' ? 401 : 403;
   }
 
   const [code, message] = errors[status];
@@ -215,19 +219,15 @@ export function createRatingRouter({ ratings, getTrip, verifyBearerToken }: Rati
   });
 
   async function authorize(request: Request, response: RatingResponse, next: NextFunction): Promise<void> {
-    const token = /^Bearer +([A-Za-z0-9._~+/-]+=*)$/i.exec(request.get('Authorization') ?? '')?.[1];
-    if (!token || !verifyBearerToken) throw new RatingHttpError(401);
-    const principal = await verifyBearerToken(token);
-    if (!principal) throw new RatingHttpError(401);
-    let subject: string;
-    try {
-      subject = resourceId(principal.subject, 'subject');
-    } catch {
-      throw new RatingHttpError(401);
+    const identity = await authenticateBearer(request.get('Authorization'), verifyBearerToken);
+    if (identity.principal.role !== 'rider' && identity.principal.role !== 'driver') {
+      throw new RatingHttpError(403);
     }
-    if (principal.role !== 'rider' && principal.role !== 'driver') throw new RatingHttpError(403);
-    response.locals.principal = { subject, role: principal.role };
-    response.locals.bearerToken = token;
+    response.locals.principal = {
+      subject: identity.principal.subject,
+      role: identity.principal.role,
+    };
+    response.locals.bearerToken = identity.bearerToken;
     next();
   }
 

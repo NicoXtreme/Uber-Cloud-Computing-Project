@@ -9,12 +9,19 @@ const contract = await loadContract('svc-07');
 export const submitRating = contract.paths[`${ratingPath}/{tripId}/ratings`].post;
 export const ratingHistory = contract.paths['/v1/users/{userId}/ratings'].get;
 export const ratingSummary = contract.paths['/v1/users/{userId}/rating-summary'].get;
+export const reportIncident = contract.paths['/v1/incidents'].post;
+export const getIncident = contract.paths['/v1/incidents/{id}'].get;
+export const updateIncident = contract.paths['/v1/agent/incidents/{id}'].patch;
+export const openSupportTicket = contract.paths['/v1/support-tickets'].post;
+export const getSupportTicket = contract.paths['/v1/support-tickets/{id}'].get;
+export const updateSupportTicket = contract.paths['/v1/agent/support-tickets/{id}'].patch;
 
 const principals = new Map([
   ['rider-token', { subject: 'rider_001', role: 'rider' }],
   ['driver-token', { subject: 'driver_001', role: 'driver' }],
   ['other-rider-token', { subject: 'rider_002', role: 'rider' }],
   ['admin-token', { subject: 'admin_001', role: 'admin' }],
+  ['agent-token', { subject: 'agent_001', role: 'agent' }],
 ]);
 
 export const verifyBearerToken = async (token) => principals.get(token) ?? null;
@@ -22,6 +29,7 @@ export const riderHeaders = Object.freeze({ Authorization: 'Bearer rider-token' 
 export const driverHeaders = Object.freeze({ Authorization: 'Bearer driver-token' });
 export const otherRiderHeaders = Object.freeze({ Authorization: 'Bearer other-rider-token' });
 export const adminHeaders = Object.freeze({ Authorization: 'Bearer admin-token' });
+export const agentHeaders = Object.freeze({ Authorization: 'Bearer agent-token' });
 
 export const completedTrip = (tripId = 'trip_001') => ({
   tripId,

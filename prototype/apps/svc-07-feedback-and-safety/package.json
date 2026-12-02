@@ -7,7 +7,7 @@
     "build": "tsc -b",
     "start": "node --env-file-if-exists=../../.env dist/server.js",
     "test": "npm run build && node --test test/*.test.mjs",
-    "test:integration": "npm run build && node --env-file-if-exists=../../.env --test integration/ratings.mjs"
+    "test:integration": "npm run build && node --env-file-if-exists=../../.env --test integration/ratings.mjs integration/cases.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.1178.0",
