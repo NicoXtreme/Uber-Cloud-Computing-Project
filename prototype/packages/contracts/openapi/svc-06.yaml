@@ -206,6 +206,69 @@ paths:
           $ref: "./common.yaml#/components/responses/RATE_LIMITED"
         "500":
           $ref: "./common.yaml#/components/responses/INTERNAL_ERROR"
+  "/v1/payments/{tripId}/history":
+    get:
+      operationId: "getTripPaymentHistory"
+      summary: "List the payment event history for a trip"
+      parameters:
+        - $ref: "./common.yaml#/components/parameters/CorrelationId"
+        - name: "tripId"
+          in: "path"
+          required: true
+          description: "Opaque resource identifier."
+          schema:
+            $ref: "./common.yaml#/components/schemas/ResourceId"
+      responses:
+        "200":
+          description: "Successful response."
+          headers:
+            X-Request-ID:
+              $ref: "./common.yaml#/components/headers/RequestId"
+            X-Correlation-ID:
+              $ref: "./common.yaml#/components/headers/CorrelationId"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                required: ["tripId","paymentId","events"]
+                properties:
+                  tripId:
+                    $ref: "./common.yaml#/components/schemas/ResourceId"
+                  paymentId:
+                    $ref: "./common.yaml#/components/schemas/ResourceId"
+                  events:
+                    type: "array"
+                    items:
+                      type: "object"
+                      required: ["id","eventType","createdAt"]
+                      properties:
+                        id:
+                          $ref: "./common.yaml#/components/schemas/ResourceId"
+                        eventType:
+                          type: "string"
+                          enum: ["charge","refund"]
+                        outcome:
+                          type: ["string","null"]
+                          enum: ["approved","declined","timeout",null]
+                        providerReference:
+                          type: ["string","null"]
+                        declineReason:
+                          type: ["string","null"]
+                        createdAt:
+                          type: "string"
+                          format: "date-time"
+        "400":
+          $ref: "./common.yaml#/components/responses/BAD_REQUEST"
+        "401":
+          $ref: "./common.yaml#/components/responses/UNAUTHENTICATED"
+        "403":
+          $ref: "./common.yaml#/components/responses/FORBIDDEN"
+        "404":
+          $ref: "./common.yaml#/components/responses/NOT_FOUND"
+        "429":
+          $ref: "./common.yaml#/components/responses/RATE_LIMITED"
+        "500":
+          $ref: "./common.yaml#/components/responses/INTERNAL_ERROR"
   "/v1/invoices/{tripId}":
     get:
       operationId: "getTripInvoice"

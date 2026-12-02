@@ -55,3 +55,22 @@ export interface PaymentOrderRepository {
   findById(id: string): Promise<PaymentOrder | null>;
   findByTripId(tripId: string): Promise<PaymentOrder | null>;
 }
+
+export function assertValidStatusTransition(
+  from: PaymentOrderStatus,
+  to: PaymentOrderStatus,
+): void {
+  const allowed: Readonly<Record<PaymentOrderStatus, readonly PaymentOrderStatus[]>> = {
+    pending: ['pending', 'authorized', 'captured', 'failed'],
+    authorized: ['captured', 'failed', 'refunded'],
+    captured: ['refunded'],
+    failed: [],
+    refunded: [],
+  };
+  if (!allowed[from].includes(to)) {
+    throw new PaymentRepositoryError(
+      'validation_failed',
+      `Payment status cannot move from ${from} to ${to}.`,
+    );
+  }
+}
