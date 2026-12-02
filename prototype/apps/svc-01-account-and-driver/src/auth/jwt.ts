@@ -1,11 +1,14 @@
 import jwt from 'jsonwebtoken';
 import type { UserRole } from '../domain/user.js';
 
-export type TokenType = 'access' | 'refresh';
+export type TokenType = 'access' | 'refresh' | 'service';
+
+export type ServiceRole = 'service';
+export type PrincipalRole = UserRole | ServiceRole;
 
 export interface TokenClaims {
   readonly sub: string;
-  readonly role: UserRole;
+  readonly role: PrincipalRole;
   readonly typ: TokenType;
   readonly iss: string;
   readonly iat: number;
@@ -52,14 +55,15 @@ export function loadTokenConfig(env: NodeJS.ProcessEnv = process.env): TokenConf
 
 export interface SignTokenInput {
   readonly subject: string;
-  readonly role: UserRole;
+  readonly role: PrincipalRole;
   readonly type: TokenType;
   readonly now?: Date;
+  readonly ttlSeconds?: number;
 }
 
 export function signToken(config: TokenConfig, input: SignTokenInput): string {
   const nowSeconds = Math.floor((input.now ?? new Date()).getTime() / 1000);
-  const ttl = input.type === 'access' ? config.accessTtlSeconds : config.refreshTtlSeconds;
+  const ttl = input.ttlSeconds ?? (input.type === 'access' ? config.accessTtlSeconds : config.refreshTtlSeconds);
   const payload: Omit<TokenClaims, 'iss'> = {
     sub: input.subject,
     role: input.role,

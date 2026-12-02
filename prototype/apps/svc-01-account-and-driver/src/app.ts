@@ -15,6 +15,7 @@ import {
   createDriverApplicationRouter,
   driverApplicationPath,
 } from './http/driver-application-routes.js';
+import { createEligibilityRouter, eligibilityPath } from './http/eligibility-routes.js';
 import { addAccountTrace, sendAccountError } from './http/errors.js';
 
 const health = { service: 'svc-01', status: 'ok' };
@@ -53,6 +54,16 @@ export function createApp(dependencies: AppDependencies) {
       driverApplicationPath,
       createDriverApplicationRouter({
         applications: dependencies.applications,
+        drivers: dependencies.drivers,
+        vehicles: dependencies.vehicles,
+        tokens: dependencies.tokens,
+      }),
+    );
+  }
+  if (dependencies.drivers && dependencies.vehicles) {
+    app.use(
+      eligibilityPath,
+      createEligibilityRouter({
         drivers: dependencies.drivers,
         vehicles: dependencies.vehicles,
         tokens: dependencies.tokens,

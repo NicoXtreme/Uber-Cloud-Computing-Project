@@ -109,8 +109,10 @@ export function createAuthRouter({ users, tokens, now = () => new Date() }: Auth
     expect(body.refreshToken, 'refreshToken', (v) => typeof v === 'string' && v.length > 0, 'A refresh token is required.');
     try {
       const claims = verifyToken(tokens, body.refreshToken as string, 'refresh');
-      if (!userRoles.includes(claims.role)) throw new AccountHttpError(401);
-      response.status(200).json(issueTokens(claims.sub, claims.role));
+      if (!(userRoles as readonly string[]).includes(claims.role)) {
+        throw new AccountHttpError(401);
+      }
+      response.status(200).json(issueTokens(claims.sub, claims.role as UserRole));
     } catch (error) {
       if (error instanceof TokenError) throw new AccountHttpError(401);
       throw error;
