@@ -26,7 +26,7 @@ npm run build
 docker compose -f compose.yaml -f tools/demo/compose.demo.yaml --profile minimal up -d --wait
 
 # 3. Create the SVC-02 DynamoDB table (idempotent).
-npm run db:init -- dynamodb compose
+npm run db:init -- compose dynamodb
 
 # 4. Run the one-command demo.
 node tools/demo/run.mjs
