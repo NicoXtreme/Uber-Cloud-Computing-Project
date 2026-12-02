@@ -15,6 +15,25 @@ async function loadApp() {
 
 void (async () => {
   const { app, close } = await loadApp();
+  let stopPolling = () => undefined;
+  if (process.env.SQS_ENDPOINT) {
+    // @ts-expect-error JS modules outside TS project
+    const { createLocalSqs } = await import('../../../infra/local/elasticmq/routing.mjs');
+    // @ts-expect-error JS modules outside TS project
+    const { pollMatchingOutcomes } = await import('../scripts/matching-consumer.mjs');
+    const { createRideRequestDocumentClient } = await import('./infrastructure/dynamodb.js');
+    const { DynamoDbRideRequestRepository } = await import('./infrastructure/dynamodb-ride-request-repository.js');
+    const sqs = createLocalSqs(process.env.SQS_ENDPOINT);
+    const client = createRideRequestDocumentClient();
+    const repository = new DynamoDbRideRequestRepository(client);
+    let active = true;
+    const timer = setInterval(() => {
+      if (!active) return;
+      void pollMatchingOutcomes(sqs, repository).catch(() => undefined);
+    }, 1000);
+    timer.unref?.();
+    stopPolling = () => { active = false; clearInterval(timer); client.destroy(); };
+  }
 
   const server = app.listen(port, host, () => {
     console.info(`SVC-02 listening on ${host}:${port}${demoMode ? ' (local demo mode)' : ''}`);
@@ -23,6 +42,7 @@ void (async () => {
   const shutdown = () => {
     process.off('SIGINT', shutdown);
     process.off('SIGTERM', shutdown);
+    stopPolling();
     const timeout = setTimeout(() => server.closeAllConnections(), 5000).unref();
     server.close((error) => {
       clearTimeout(timeout);

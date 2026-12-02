@@ -4,6 +4,7 @@ import { createRideRequestRouter, rideRequestsPath } from './http/ride-request-r
 import type { RideRoutesDependencies } from './http/ride-request-routes.js';
 import { createRideRequestDocumentClient } from './infrastructure/dynamodb.js';
 import { DynamoDbRideRequestRepository, rideRequestTable } from './infrastructure/dynamodb-ride-request-repository.js';
+import { createPricingHttpClient } from './infrastructure/pricing-http-client.js';
 
 const health = { service: 'svc-02', status: 'ok' };
 
@@ -31,6 +32,7 @@ const dynamodb = createRideRequestDocumentClient();
 
 export const app = createApp({
   repository: new DynamoDbRideRequestRepository(dynamodb),
+  getQuote: createPricingHttpClient(),
   checkReadiness: async () => {
     const { Table } = await dynamodb.send(new DescribeTableCommand({ TableName: rideRequestTable }));
     return Table?.TableStatus === 'ACTIVE';

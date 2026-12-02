@@ -4,21 +4,16 @@ export function buildRideMatchedEvent({ rideRequestId, riderId, driverId, offerI
   rideRequestId: string; riderId: string; driverId: string; offerId: string; correlationId: string; causationId?: string; quoteId?: string;
 }) {
   return {
-    schemaVersion: '1.0',
-    eventId: `evt_${randomUUID().replace(/-/g, '').slice(0, 16)}`,
-    eventType: 'RideMatched',
-    occurredAt: new Date().toISOString(),
-    producer: 'svc-03',
+    version: 1,
+    eventId: randomUUID(),
     correlationId,
-    ...(causationId ? { causationId } : {}),
-    payload: {
-      rideRequestId,
-      tripId: `trip_${createHash('sha256').update(rideRequestId).digest('hex').slice(0, 16)}`,
+    occurredAt: new Date().toISOString(),
+    type: 'RideMatched',
+    source: 'svc-03',
+    data: {
+      requestId: rideRequestId,
       riderId,
       driverId,
-      offerId,
-      matchedAt: new Date().toISOString(),
-      ...(quoteId ? { authorizedQuoteId: quoteId } : {}),
     },
   };
 }

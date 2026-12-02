@@ -20,11 +20,11 @@ test('accept publishes correlated RideMatched event', async () => {
     });
     assert.equal(res.status, 200);
     assert.equal(published.length, 1);
-    assert.equal(published[0].eventType, 'RideMatched');
+    assert.equal(published[0].type, 'RideMatched');
+    assert.equal(published[0].source, 'svc-03');
     assert.equal(published[0].correlationId, 'corr-1');
-    assert.equal(published[0].causationId, 'evt-req-1');
-    assert.equal(published[0].payload.rideRequestId, 'ride-1');
-    assert.equal(published[0].payload.driverId, 'driver-1');
-    assert.equal(published[0].payload.authorizedQuoteId, 'quote-1');
+    assert.equal(published[0].data.requestId, 'ride-1');
+    assert.equal(published[0].data.riderId, 'rider-1');
+    assert.equal(published[0].data.driverId, 'driver-1');
   } finally { server.close(); }
 });
