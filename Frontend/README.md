@@ -38,7 +38,8 @@ to create/modify, and an explicit "do not do" list.
 2. **Claude (4.7)** picks up `plan/07-polish-and-a11y.md` at the end,
    plus any mid-stream fixes.
 
-**Ground rules for Antigravity** (see also `.claude/context.md`):
+**Ground rules for Antigravity** (see also `docs/agent-context.md`,
+which Antigravity must read before touching any file):
 
 - Stay inside the scope of the current spec. Do not refactor files
   outside what the spec lists.
