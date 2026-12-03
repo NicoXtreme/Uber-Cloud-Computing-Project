@@ -3,7 +3,7 @@ import HomePage from '@/pages/HomePage';
 import LoginPage from '@/pages/LoginPage';
 import RegisterPage from '@/pages/RegisterPage';
 import RiderDashboard from '@/pages/RiderDashboard';
-import DriverHome from '@/pages/DriverHome';
+import DriverDashboard from '@/pages/DriverDashboard';
 import { RoleGuard } from '@/components/RoleGuard';
 
 export const router = createBrowserRouter([
@@ -22,7 +22,7 @@ export const router = createBrowserRouter([
     path: '/driver',
     element: (
       <RoleGuard roles={['driver']}>
-        <DriverHome />
+        <DriverDashboard />
       </RoleGuard>
     ),
   },
