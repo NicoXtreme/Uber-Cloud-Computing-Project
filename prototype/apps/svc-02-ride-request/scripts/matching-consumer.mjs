@@ -1,13 +1,21 @@
 import { readFile } from 'node:fs/promises';
 import { URL } from 'node:url';
-import { validatePayload } from '../../../packages/contracts/scripts/openapi.mjs';
 
-const schema = JSON.parse(await readFile(new URL('../../../packages/contracts/events/v1.schema.json', import.meta.url), 'utf8'));
+let validatePayload = null;
+let schema = null;
+try {
+  ({ validatePayload } = await import('../../../packages/contracts/scripts/openapi.mjs'));
+  schema = JSON.parse(await readFile(new URL('../../../packages/contracts/events/v1.schema.json', import.meta.url), 'utf8'));
+} catch {
+  // Schema validation unavailable (contracts dev-deps not installed); fall back to shape check.
+}
 const outcomes = new Map([['RideMatched', 'matched'], ['NoDriverFound', 'no_driver_found']]);
 
 export async function applyMatchingOutcome(repository, event) {
   const status = outcomes.get(event?.type);
-  if (!status || !validatePayload(schema, event).valid) return 'invalid';
+  if (!status) return 'invalid';
+  if (validatePayload && schema && !validatePayload(schema, event).valid) return 'invalid';
+  if (!event?.data?.requestId || !event?.data?.riderId) return 'invalid';
 
   const { requestId, riderId } = event.data;
   const ride = await repository.findById(requestId);

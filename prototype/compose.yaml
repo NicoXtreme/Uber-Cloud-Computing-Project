@@ -94,6 +94,8 @@ services:
       context: .
       dockerfile: apps/svc-02-ride-request/Dockerfile
     profiles: [minimal, full]
+    ports:
+      - "127.0.0.1:3002:3002"
     environment:
       HOST: "0.0.0.0"
       SVC_02_PORT: "3002"
@@ -102,6 +104,11 @@ services:
       SVC_02_PRICING_BASE_URL: http://svc-05:3005
       SVC_01_JWT_SECRET: ${SVC_01_JWT_SECRET:-}
       SVC_01_JWT_ISSUER: ${SVC_01_JWT_ISSUER:-svc-01}
+    volumes:
+      - ./infra/local/elasticmq:/app/infra/local/elasticmq:ro
+      - ./packages/contracts/scripts:/app/packages/contracts/scripts:ro
+      - ./packages/contracts/events:/app/packages/contracts/events:ro
+      - ./apps/svc-02-ride-request/scripts:/app/apps/svc-02-ride-request/scripts:ro
     networks: [gateway, local]
     depends_on:
       dynamodb-local:
@@ -112,12 +119,19 @@ services:
       context: .
       dockerfile: apps/svc-08-notifications/Dockerfile
     profiles: [full]
+    ports:
+      - "127.0.0.1:3008:3008"
     environment:
       HOST: "0.0.0.0"
       SVC_08_PORT: "${SVC_08_PORT:-3008}"
       SVC_08_DYNAMODB_ENDPOINT: http://dynamodb-local:8000
       SQS_ENDPOINT: http://elasticmq:9324/
       SVC_08_EXPOSE_INTERNAL: "1"
+    volumes:
+      - ./infra/local/elasticmq:/app/infra/local/elasticmq:ro
+      - ./packages/contracts/scripts:/app/packages/contracts/scripts:ro
+      - ./packages/contracts/events:/app/packages/contracts/events:ro
+      - ./apps/svc-08-notifications/scripts:/app/apps/svc-08-notifications/scripts:ro
     networks: [local]
     depends_on:
       dynamodb-local:
@@ -130,6 +144,8 @@ services:
       dockerfile: infra/local/compose/service.Dockerfile
       args:
         SERVICE_PATH: apps/svc-01-account-and-driver
+    ports:
+      - "127.0.0.1:3001:3001"
     environment:
       HOST: "0.0.0.0"
       SVC_01_PORT: "3001"
@@ -150,6 +166,11 @@ services:
       dockerfile: infra/local/compose/service.Dockerfile
       args:
         SERVICE_PATH: apps/svc-03-matching-and-dispatch
+    ports:
+      - "127.0.0.1:3003:3003"
+    volumes:
+      - ./infra/local/elasticmq:/app/infra/local/elasticmq:ro
+      - ./apps/svc-03-matching-and-dispatch/scripts:/app/apps/svc-03-matching-and-dispatch/scripts:ro
     environment:
       HOST: "0.0.0.0"
       SVC_03_PORT: "3003"
@@ -169,6 +190,8 @@ services:
       dockerfile: infra/local/compose/service.Dockerfile
       args:
         SERVICE_PATH: apps/svc-04-trip-and-tracking
+    ports:
+      - "127.0.0.1:3004:3004"
     environment:
       HOST: "0.0.0.0"
       SVC_04_PORT: "3004"
@@ -177,6 +200,11 @@ services:
       SQS_ENDPOINT: http://elasticmq:9324/
       SVC_01_JWT_SECRET: ${SVC_01_JWT_SECRET:-}
       SVC_01_JWT_ISSUER: ${SVC_01_JWT_ISSUER:-svc-01}
+    volumes:
+      - ./infra/local/elasticmq:/app/infra/local/elasticmq:ro
+      - ./packages/contracts/scripts:/app/packages/contracts/scripts:ro
+      - ./packages/contracts/events:/app/packages/contracts/events:ro
+      - ./apps/svc-04-trip-and-tracking/scripts:/app/apps/svc-04-trip-and-tracking/scripts:ro
     depends_on:
       dynamodb-local:
         condition: service_healthy
@@ -188,10 +216,18 @@ services:
       dockerfile: infra/local/compose/service.Dockerfile
       args:
         SERVICE_PATH: apps/svc-05-pricing-and-geospatial
+    ports:
+      - "127.0.0.1:3005:3005"
     environment:
       HOST: "0.0.0.0"
       SVC_05_PORT: "3005"
       HEALTH_PORT: "3005"
+      SVC_05_PG_HOST: postgres
+      SVC_05_PG_PORT: "5432"
+      LOCAL_SVC_05_PASSWORD: ${LOCAL_SVC_05_PASSWORD:-local-svc05-only}
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   svc-06:
     <<: *full-runtime
@@ -200,6 +236,8 @@ services:
       dockerfile: infra/local/compose/service.Dockerfile
       args:
         SERVICE_PATH: apps/svc-06-payment-and-settlement
+    ports:
+      - "127.0.0.1:3006:3006"
     environment:
       HOST: "0.0.0.0"
       SVC_06_PORT: "3006"
@@ -211,6 +249,11 @@ services:
       SVC_06_BASE_FARE_MINOR: ${SVC_06_BASE_FARE_MINOR:-5000}
       SVC_06_RATE_PER_SECOND_MINOR: ${SVC_06_RATE_PER_SECOND_MINOR:-100}
       SVC_06_CURRENCY: ${SVC_06_CURRENCY:-COP}
+      SVC_01_JWT_SECRET: ${SVC_01_JWT_SECRET:-}
+      SVC_01_JWT_ISSUER: ${SVC_01_JWT_ISSUER:-svc-01}
+    volumes:
+      - ./infra/local/elasticmq:/app/infra/local/elasticmq:ro
+      - ./apps/svc-06-payment-and-settlement/scripts:/app/apps/svc-06-payment-and-settlement/scripts:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -222,6 +265,8 @@ services:
       dockerfile: infra/local/compose/service.Dockerfile
       args:
         SERVICE_PATH: apps/svc-07-feedback-and-safety
+    ports:
+      - "127.0.0.1:3007:3007"
     environment:
       HOST: "0.0.0.0"
       SVC_07_PORT: "3007"
@@ -229,6 +274,13 @@ services:
       SVC_07_DYNAMODB_ENDPOINT: http://dynamodb-local:8000
       SVC_04_BASE_URL: http://svc-04:3004
       SQS_ENDPOINT: http://elasticmq:9324/
+      SVC_01_JWT_SECRET: ${SVC_01_JWT_SECRET:-}
+      SVC_01_JWT_ISSUER: ${SVC_01_JWT_ISSUER:-svc-01}
+    volumes:
+      - ./infra/local/elasticmq:/app/infra/local/elasticmq:ro
+      - ./packages/contracts/scripts:/app/packages/contracts/scripts:ro
+      - ./packages/contracts/events:/app/packages/contracts/events:ro
+      - ./apps/svc-07-feedback-and-safety/scripts:/app/apps/svc-07-feedback-and-safety/scripts:ro
     depends_on:
       dynamodb-local:
         condition: service_healthy

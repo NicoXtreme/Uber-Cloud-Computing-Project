@@ -3,6 +3,7 @@ import { createTripCompletedHandler } from './application/trip-completed-handler
 import { createRatingDocumentClient } from './infrastructure/dynamodb.js';
 import { DynamoDbCaseRepository } from './infrastructure/dynamodb-case-repository.js';
 import { DynamoDbTripRatingRepository } from './infrastructure/dynamodb-trip-rating-repository.js';
+import { createSharedJwtVerifier } from './infrastructure/jwt-verifier.js';
 import { createTripLookup } from './infrastructure/trip-http-client.js';
 import { InMemoryCompletedTripStore } from './domain/completed-trip-store.js';
 
@@ -11,11 +12,13 @@ const port = Number(process.env.SVC_07_PORT ?? 3007);
 
 const documentClient = createRatingDocumentClient();
 const completedStore = new InMemoryCompletedTripStore();
+const verifyBearerToken = process.env.SVC_01_JWT_SECRET ? createSharedJwtVerifier() : undefined;
 
 const app = createApp({
   ratings: new DynamoDbTripRatingRepository(documentClient),
   cases: new DynamoDbCaseRepository(documentClient),
   getTrip: createTripLookup(),
+  verifyBearerToken,
 });
 
 const server = app.listen(port, host, () => {

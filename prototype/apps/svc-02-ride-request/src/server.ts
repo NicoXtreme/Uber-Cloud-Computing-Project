@@ -21,6 +21,8 @@ void (async () => {
     const { createLocalSqs } = await import('../../../infra/local/elasticmq/routing.mjs');
     // @ts-expect-error JS modules outside TS project
     const { pollMatchingOutcomes } = await import('../scripts/matching-consumer.mjs');
+    // @ts-expect-error JS modules outside TS project
+    const { publishPendingRideEvents } = await import('../scripts/ride-event-outbox.mjs');
     const { createRideRequestDocumentClient } = await import('./infrastructure/dynamodb.js');
     const { DynamoDbRideRequestRepository } = await import('./infrastructure/dynamodb-ride-request-repository.js');
     const sqs = createLocalSqs(process.env.SQS_ENDPOINT);
@@ -30,6 +32,7 @@ void (async () => {
     const timer = setInterval(() => {
       if (!active) return;
       void pollMatchingOutcomes(sqs, repository).catch(() => undefined);
+      void publishPendingRideEvents(client, sqs).catch(() => undefined);
     }, 1000);
     timer.unref?.();
     stopPolling = () => { active = false; clearInterval(timer); client.destroy(); };
