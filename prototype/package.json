@@ -16,6 +16,7 @@
     "pretest": "npm run build",
     "test": "node --test 'tests/*.test.mjs' 'apps/**/*.test.mjs' 'packages/**/*.test.mjs' 'workers/**/*.test.mjs'",
     "test:integration:messaging": "node --env-file-if-exists=.env --test tests/integration/messaging/fanout.test.mjs tests/integration/messaging/duplicates.test.mjs tests/integration/messaging/dlq.test.mjs tests/integration/messaging/recovery.test.mjs",
+    "test:resilience": "node --env-file-if-exists=.env --test tests/resilience/service-outage.test.mjs tests/resilience/database-outage.test.mjs",
     "validate:openapi": "npm run validate:openapi --workspace @uber-prototype/contracts",
     "validate:events": "npm run validate:events --workspace @uber-prototype/contracts",
     "db:init": "node --env-file-if-exists=.env infra/local/databases.mjs init",
