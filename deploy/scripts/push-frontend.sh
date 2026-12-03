@@ -5,7 +5,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=/dev/null
-source "${HERE}/../.env.deploy"
+set -a; source "${HERE}/../.env.deploy"; set +a
 
 : "${ENV_NAME:?set ENV_NAME in deploy/.env.deploy}"
 
@@ -29,8 +29,13 @@ fi
 echo "==> Building Frontend (VITE_API_BASE=/api/v1)"
 cd "${FRONTEND}"
 echo "VITE_API_BASE=/api/v1" > .env.production
-npm ci
-npm run build
+if [[ -f pnpm-lock.yaml ]]; then
+  pnpm install --frozen-lockfile
+  pnpm run build
+else
+  if [[ ! -d node_modules ]]; then npm install --no-audit --no-fund; fi
+  npm run build
+fi
 
 echo "==> Syncing dist/ to s3://${BUCKET}/"
 aws s3 sync dist/ "s3://${BUCKET}/" --delete

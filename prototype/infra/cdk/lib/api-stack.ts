@@ -110,6 +110,10 @@ export class ApiStack extends cdk.Stack {
       const service = isDemo
         ? { ...baseService, cpu: 256, memoryLimitMiB: 512, desiredCount: 1 }
         : baseService;
+      // `svc-0N` id matches the Frontend's `/api/svc-0N/...` convention. The
+      // CloudFront function in FrontendStack adds `X-Target-Svc: svc-0N` after
+      // stripping the prefix, and the ALB routes by that header below.
+      const svcId = `svc-0${index + 1}`;
       const taskRole = iamStack.taskRoles[service.name];
       if (!taskRole) {
         throw new Error(`Missing IAM task role for ${service.name}.`);
@@ -180,16 +184,9 @@ export class ApiStack extends cdk.Stack {
           mode: ecs.AwsLogDriverMode.NON_BLOCKING,
           maxBufferSize: cdk.Size.mebibytes(25),
         }),
-        healthCheck: {
-          command: [
-            'CMD-SHELL',
-            `wget -q -O - http://127.0.0.1:${service.port}/health/live || exit 1`,
-          ],
-          interval: cdk.Duration.seconds(30),
-          timeout: cdk.Duration.seconds(5),
-          retries: 3,
-          startPeriod: cdk.Duration.seconds(30),
-        },
+        // No task-def healthCheck: the Dockerfiles ship their own HEALTHCHECK
+        // using `node -e fetch(...)` which works on node:22-bookworm-slim
+        // (wget is not installed in the slim base).
         stopTimeout: cdk.Duration.seconds(30),
       });
       this.taskDefinitions[service.name] = taskDefinition;
@@ -252,12 +249,25 @@ export class ApiStack extends cdk.Stack {
 
       listener.addTargetGroups(`${service.name}ListenerRule`, {
         conditions: [
-          elbv2.ListenerCondition.pathPatterns([
-            `/v1/${service.apiPath}`,
-            `/v1/${service.apiPath}/*`,
-          ]),
+          // Primary: header set by the CloudFront rewrite function in FrontendStack.
+          elbv2.ListenerCondition.httpHeader('X-Target-Svc', [svcId]),
         ],
         priority: index + 1,
+        targetGroups: [targetGroup],
+      });
+      // Fallback for direct ALB hits (smoke tests, local probes without CloudFront):
+      // allow `/api/svc-0N/*` paths too. The service will see the path with the
+      // prefix stripped in production because CloudFront rewrites it, but when
+      // hitting the ALB directly the prefix stays; services only mount `/v1/...`,
+      // so this fallback is only meaningful for `/health/live` smoke checks.
+      listener.addTargetGroups(`${service.name}DirectListenerRule`, {
+        conditions: [
+          elbv2.ListenerCondition.pathPatterns([
+            `/api/${svcId}`,
+            `/api/${svcId}/*`,
+          ]),
+        ],
+        priority: 100 + index + 1,
         targetGroups: [targetGroup],
       });
 

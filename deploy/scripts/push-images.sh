@@ -5,7 +5,10 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=/dev/null
-source "${HERE}/../.env.deploy"
+set -a; source "${HERE}/../.env.deploy"; set +a
+
+# Allow docker to run with or without sudo (on this host the socket is root-only).
+DOCKER="${DOCKER_CMD:-$(if docker info >/dev/null 2>&1; then echo docker; else echo "sudo -n docker"; fi)}"
 
 : "${AWS_ACCOUNT_ID:?set AWS_ACCOUNT_ID in deploy/.env.deploy}"
 : "${AWS_REGION:?set AWS_REGION in deploy/.env.deploy}"
@@ -28,7 +31,7 @@ SERVICES=(
 
 echo "==> ECR login to ${REGISTRY}"
 aws ecr get-login-password --region "${AWS_REGION}" \
-  | docker login --username AWS --password-stdin "${REGISTRY}"
+  | ${DOCKER} login --username AWS --password-stdin "${REGISTRY}"
 
 cd "${MONOREPO}"
 
@@ -39,14 +42,14 @@ for entry in "${SERVICES[@]}"; do
 
   echo
   echo "==> Build ${DIR} -> ${IMAGE}"
-  docker build \
+  ${DOCKER} build \
     --platform linux/amd64 \
     -f "apps/${DIR}/Dockerfile" \
     -t "${IMAGE}" \
     .
 
   echo "==> Push ${IMAGE}"
-  docker push "${IMAGE}"
+  ${DOCKER} push "${IMAGE}"
 done
 
 echo

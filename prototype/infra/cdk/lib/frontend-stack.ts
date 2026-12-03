@@ -48,6 +48,24 @@ export class FrontendStack extends cdk.Stack {
       keepaliveTimeout: cdk.Duration.seconds(60),
     });
 
+    // Rewrites /api/svc-0N/x -> /x and adds X-Target-Svc: svc-0N so the ALB
+    // routes to the right target group without each service having to mount a
+    // service-specific prefix. Matches the Frontend's Vite proxy semantics.
+    const apiRewriteFn = new cf.Function(this, 'ApiRewrite', {
+      functionName: `${config.envName}-api-rewrite`,
+      code: cf.FunctionCode.fromInline(`
+function handler(event) {
+  var req = event.request;
+  var m = req.uri.match(/^\\/api\\/(svc-0[1-8])(\\/.*)?$/);
+  if (!m) return req;
+  req.headers['x-target-svc'] = { value: m[1] };
+  req.uri = m[2] || '/';
+  return req;
+}
+      `),
+      runtime: cf.FunctionRuntime.JS_2_0,
+    });
+
     this.distribution = new cf.Distribution(this, 'FrontendDistribution', {
       comment: `${config.envName} Uber Cloud demo`,
       defaultBehavior: {
@@ -65,6 +83,12 @@ export class FrontendStack extends cdk.Stack {
           originRequestPolicy: cf.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
           allowedMethods: cf.AllowedMethods.ALLOW_ALL,
           compress: false,
+          functionAssociations: [
+            {
+              function: apiRewriteFn,
+              eventType: cf.FunctionEventType.VIEWER_REQUEST,
+            },
+          ],
         },
       },
       defaultRootObject: 'index.html',

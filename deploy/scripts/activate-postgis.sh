@@ -6,7 +6,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=/dev/null
-source "${HERE}/../.env.deploy"
+set -a; source "${HERE}/../.env.deploy"; set +a
 
 : "${ENV_NAME:?set ENV_NAME in deploy/.env.deploy}"
 
