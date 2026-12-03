@@ -86,8 +86,8 @@ export class RedisAvailabilityStore implements AvailabilityStore {
       GEO_KEY,
       { longitude: center.longitude, latitude: center.latitude },
       { radius: radiusKm, unit: 'km' },
-      ['WITHDIST'] as any,
-      { SORT: 'ASC', COUNT: { value: limit } } as any,
+      ['WITHDIST'] as Parameters<typeof this.client.geoSearchWith>[3],
+      { SORT: 'ASC', COUNT: { value: limit } } as Parameters<typeof this.client.geoSearchWith>[4],
     ) as unknown as Array<{ member: string; distance: string | number }>;
     const candidates: CandidateDriver[] = [];
     for (const row of rows) {
