@@ -17,7 +17,7 @@ test('GET /v1/estimates returns reproducible quote for valid coordinates', async
   const server = app.listen(0);
   const { port } = server.address();
   try {
-    const res = await fetch(
+    const res = await globalThis.fetch(
       `http://127.0.0.1:${port}/v1/estimates?pickupLat=4.711&pickupLng=-74.0721&destinationLat=4.65&destinationLng=-74.08&serviceType=standard`,
     );
     assert.equal(res.status, 200);
@@ -28,7 +28,7 @@ test('GET /v1/estimates returns reproducible quote for valid coordinates', async
     assert.ok(body.etaSeconds >= 0);
     assert.equal(body.expiresAt, '2026-11-25T14:05:00.000Z');
 
-    const res2 = await fetch(
+    const res2 = await globalThis.fetch(
       `http://127.0.0.1:${port}/v1/estimates?pickupLat=4.711&pickupLng=-74.0721&destinationLat=4.65&destinationLng=-74.08&serviceType=standard`,
     );
     const body2 = await res2.json();
@@ -44,7 +44,7 @@ test('GET /v1/estimates returns contract error for invalid coordinate', async ()
   const server = app.listen(0);
   const { port } = server.address();
   try {
-    const res = await fetch(
+    const res = await globalThis.fetch(
       `http://127.0.0.1:${port}/v1/estimates?pickupLat=999&pickupLng=-74.0721&destinationLat=4.65&destinationLng=-74.08&serviceType=standard`,
     );
     assert.equal(res.status, 422);
@@ -62,7 +62,7 @@ test('GET /v1/estimates returns 404 outside service area', async () => {
   const server = app.listen(0);
   const { port } = server.address();
   try {
-    const res = await fetch(
+    const res = await globalThis.fetch(
       `http://127.0.0.1:${port}/v1/estimates?pickupLat=40.7128&pickupLng=-74.006&destinationLat=40.73&destinationLng=-74.0&serviceType=standard`,
     );
     assert.equal(res.status, 404);

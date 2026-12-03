@@ -1,5 +1,5 @@
 import { createApp } from './app.js';
-import { createRedisClient, redisUrlFromEnv } from './infrastructure/redis.js';
+import { createRedisClient } from './infrastructure/redis.js';
 import { RedisAvailabilityStore } from './infrastructure/redis-availability-store.js';
 
 const host = process.env.HOST ?? '127.0.0.1';
