@@ -2,7 +2,7 @@ import { createBrowserRouter } from 'react-router-dom';
 import HomePage from '@/pages/HomePage';
 import LoginPage from '@/pages/LoginPage';
 import RegisterPage from '@/pages/RegisterPage';
-import RiderHome from '@/pages/RiderHome';
+import RiderDashboard from '@/pages/RiderDashboard';
 import DriverHome from '@/pages/DriverHome';
 import { RoleGuard } from '@/components/RoleGuard';
 
@@ -14,7 +14,7 @@ export const router = createBrowserRouter([
     path: '/rider',
     element: (
       <RoleGuard roles={['rider']}>
-        <RiderHome />
+        <RiderDashboard />
       </RoleGuard>
     ),
   },
