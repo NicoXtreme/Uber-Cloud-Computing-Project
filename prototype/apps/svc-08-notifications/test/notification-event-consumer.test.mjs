@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { applyNotificationEvent, pollNotificationEvents } from '../scripts/notification-event-consumer.mjs';
+import { InvalidMessageError } from '../../../packages/messaging/dist/index.js';
 import { createMessage, finishMessage, NotificationError } from '../dist/domain/notifications.js';
 
 const event = {
@@ -8,6 +9,19 @@ const event = {
   type: 'PaymentCaptured', source: 'svc-06',
   data: { paymentId: 'payment-1', tripId: 'trip-1', riderId: 'rider-1', amount: { amountMinor: 7000, currency: 'COP' } },
 };
+
+function makeIdempotencyStore() {
+  const completed = new Set();
+  return {
+    completed,
+    async executeOnce(key, operation) {
+      if (completed.has(key)) return 'duplicate';
+      await operation();
+      completed.add(key);
+      return 'executed';
+    },
+  };
+}
 
 test('notifies enabled channels and preserves the terminal result on redelivery', async () => {
   const records = new Map();
@@ -30,7 +44,7 @@ test('notifies enabled channels and preserves the terminal result on redelivery'
     },
     provider: { async deliver() { deliveries++; return 'delivered'; } },
   };
-  assert.equal(await applyNotificationEvent({ ...event, source: 'svc-04' }, dependencies), 'invalid');
+  await assert.rejects(applyNotificationEvent({ ...event, source: 'svc-04' }, dependencies), InvalidMessageError);
   assert.equal(await applyNotificationEvent(event, dependencies), 'processed');
   assert.equal(await applyNotificationEvent(event, dependencies), 'processed');
   assert.equal(deliveries, 1);
@@ -42,10 +56,10 @@ test('notifies enabled channels and preserves the terminal result on redelivery'
   assert.equal(message.status, 'delivered');
 });
 
-test('permanent failures remain unacknowledged without invoking the provider again', async () => {
+test('permanent delivery failures are acknowledged and stored; provider is not called again on redelivery', async () => {
   let record;
   let deliveries = 0;
-  const changes = [];
+  const idempotencyStore = makeIdempotencyStore();
   const dependencies = {
     preferences: { get: async () => ({ email: true, sms: false, push: false }) },
     logs: {
@@ -62,20 +76,30 @@ test('permanent failures remain unacknowledged without invoking the provider aga
     },
     provider: { async deliver() { deliveries++; return 'failed'; } },
   };
+  const deletedHandles = [];
+  const changes = [];
   const sqs = async (operation, input) => {
-    if (operation === 'GetQueueUrl') return { QueueUrl: 'queue' };
+    if (operation === 'GetQueueUrl') return { QueueUrl: input.QueueName === 'svc-08-events' ? 'queue' : 'dlq' };
     if (operation === 'ReceiveMessage') return {
       Messages: [{
         Body: JSON.stringify(event), ReceiptHandle: 'receipt',
-        Attributes: { ApproximateReceiveCount: String(changes.length + 1) },
+        Attributes: { ApproximateReceiveCount: String(deletedHandles.length + changes.length + 1) },
       }],
     };
-    assert.equal(operation, 'ChangeMessageVisibility');
-    changes.push(input.VisibilityTimeout);
+    if (operation === 'DeleteMessage') { deletedHandles.push(input.ReceiptHandle); return {}; }
+    if (operation === 'ChangeMessageVisibility') { changes.push(input.VisibilityTimeout); return {}; }
+    assert.fail(`Unexpected SQS operation: ${operation}`);
   };
-  await pollNotificationEvents(sqs, dependencies);
-  await pollNotificationEvents(sqs, dependencies);
+
+  // First delivery: provider is called once, record stored as 'failed', message acknowledged
+  await pollNotificationEvents(sqs, dependencies, idempotencyStore);
   assert.equal(deliveries, 1);
   assert.equal(record.status, 'failed');
-  assert.deepEqual(changes, [5, 10]);
+  assert.equal(deletedHandles.length, 1, 'failed delivery must be acknowledged (deleted) after storing result');
+  assert.equal(changes.length, 0, 'no visibility backoff for a completed (failed) delivery');
+
+  // Second delivery (redelivery): idempotency short-circuits, provider not called again
+  await pollNotificationEvents(sqs, dependencies, idempotencyStore);
+  assert.equal(deliveries, 1, 'provider must not be called a second time');
+  assert.equal(deletedHandles.length, 2, 'redelivery of a completed event must also be acknowledged');
 });
