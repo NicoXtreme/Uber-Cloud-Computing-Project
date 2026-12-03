@@ -32,6 +32,7 @@ if (process.env.SQS_ENDPOINT) {
       const { DynamoDbMessageLogRepository } = await import('./infrastructure/message-log-repository.js');
       const { DynamoDbNotificationPreferencesRepository } = await import('./infrastructure/notification-preferences-repository.js');
       const { SimulatedDeliveryProvider } = await import('./infrastructure/simulated-delivery-provider.js');
+      const { InMemoryIdempotencyStore } = await import('./infrastructure/in-memory-idempotency-store.js');
       // @ts-expect-error JS modules outside TS project
       const { startNotificationConsumer } = await import('../scripts/notification-event-consumer.mjs');
 
@@ -42,7 +43,7 @@ if (process.env.SQS_ENDPOINT) {
         preferences: new DynamoDbNotificationPreferencesRepository(client),
         provider: new SimulatedDeliveryProvider(),
       };
-      const stop = startNotificationConsumer({ sqs, dependencies });
+      const stop = startNotificationConsumer({ sqs, dependencies, idempotencyStore: new InMemoryIdempotencyStore() });
       stopConsumers.push(async () => { await stop(); client.destroy(); });
     } catch (error) {
       console.error('SVC-08 failed to start notification event consumer', error);

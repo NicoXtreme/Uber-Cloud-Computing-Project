@@ -187,11 +187,15 @@ test('invalid or unknown event types are rejected or ignored without throwing', 
   const preferences = { get: async () => ({ email: true, sms: true, push: true }) };
   const deps = { preferences, logs, provider };
 
-  // Missing required schema fields → invalid
-  const invalid = await applyNotificationEvent({ type: 'TripCompleted', source: 'svc-04' }, deps);
-  assert.equal(invalid, 'invalid');
+  // Missing required schema fields → InvalidMessageError (dead-letter path)
+  await assert.rejects(
+    applyNotificationEvent({ type: 'TripCompleted', source: 'svc-04' }, deps),
+    (error) => error.constructor.name === 'InvalidMessageError',
+  );
 
-  // Known event type not in svc-08 template map → ignored
-  const ignored = await applyNotificationEvent({ ...tripCompleted, type: 'RideRequested', source: 'svc-02' }, deps);
-  assert.equal(ignored, 'invalid');
+  // Event type with no template → InvalidMessageError (dead-letter path)
+  await assert.rejects(
+    applyNotificationEvent({ ...tripCompleted, type: 'RideRequested', source: 'svc-02' }, deps),
+    (error) => error.constructor.name === 'InvalidMessageError',
+  );
 });
