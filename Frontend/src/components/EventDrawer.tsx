@@ -12,6 +12,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { EventCard } from '@/components/EventCard';
 import { EventFilters, type EventScope } from '@/components/EventFilters';
+import { EmptyState } from '@/components/EmptyState';
 import { listEvents, type JournalEvent } from '@/api/events';
 import { useRecentCorrelationIds } from '@/hooks/useRecentCorrelationIds';
 
@@ -82,9 +83,11 @@ export function EventDrawer() {
         />
         <div className="flex flex-1 flex-col gap-2 overflow-y-auto px-4 pb-6">
           {events.length === 0 && !query.isFetching && (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              Aún no hay eventos para este filtro.
-            </p>
+            <EmptyState
+              illustration="events"
+              title="Sin eventos todavía"
+              description="Cuando corras un flujo rider+driver los eventos aparecerán aquí."
+            />
           )}
           {events.map((event) => (
             <EventCard key={event.eventId} event={event} />

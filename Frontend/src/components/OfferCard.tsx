@@ -8,6 +8,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { CountdownRing } from '@/components/CountdownRing';
+import { EmptyState } from '@/components/EmptyState';
 import type { Offer } from '@/api/dispatch';
 
 type OfferCardProps =
@@ -42,8 +43,15 @@ export function OfferCard(props: OfferCardProps) {
       <Card>
         <CardHeader>
           <CardTitle>Ofertas</CardTitle>
-          <CardDescription>Aún no hay ofertas. Te avisamos aquí.</CardDescription>
+          <CardDescription>Entra en línea y espera una solicitud.</CardDescription>
         </CardHeader>
+        <CardContent>
+          <EmptyState
+            illustration="offers"
+            title="Sin ofertas por ahora"
+            description="Te avisaremos aquí cuando llegue una solicitud nueva."
+          />
+        </CardContent>
       </Card>
     );
   }

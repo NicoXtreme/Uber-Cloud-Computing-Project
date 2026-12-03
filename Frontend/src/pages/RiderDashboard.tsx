@@ -43,6 +43,7 @@ export default function RiderDashboard() {
   const [quoting, setQuoting] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [redirected, setRedirected] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<string[]>([]);
 
   const token = session?.accessToken ?? '';
 
@@ -50,6 +51,7 @@ export default function RiderDashboard() {
     if (!token || quoting) return;
     const cid = crypto.randomUUID();
     setQuoting(true);
+    setFieldErrors([]);
     try {
       const next = await createRideRequest({
         pickup,
@@ -63,7 +65,14 @@ export default function RiderDashboard() {
       setRide(next);
     } catch (error) {
       if (error instanceof ApiError && error.status === 422) {
-        toast.error('Coordenadas inválidas');
+        type Detail = { path?: string; message?: string };
+        const body = error.body as { error?: { details?: Detail[] } } | null;
+        const details = body?.error?.details ?? [];
+        const messages = details
+          .map((d) => (d.path ? `${d.path}: ${d.message ?? 'inválido'}` : d.message))
+          .filter((m): m is string => typeof m === 'string' && m.length > 0);
+        setFieldErrors(messages.length > 0 ? messages : ['Coordenadas inválidas']);
+        toast.error('Revisa las coordenadas');
       } else {
         toast.error('No pudimos obtener la cotización');
       }
@@ -185,6 +194,13 @@ export default function RiderDashboard() {
               </div>
             </fieldset>
 
+            {fieldErrors.length > 0 && (
+              <ul className="rounded-md border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive">
+                {fieldErrors.map((msg) => (
+                  <li key={msg}>! {msg}</li>
+                ))}
+              </ul>
+            )}
             <Button onClick={onGetQuote} disabled={!canGetQuote}>
               {quoting ? 'Cotizando…' : 'Obtener cotización'}
             </Button>

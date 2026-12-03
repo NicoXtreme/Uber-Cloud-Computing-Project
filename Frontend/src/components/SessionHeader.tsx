@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { SupportDialog } from '@/components/SupportDialog';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { useSession } from '@/session/useSession';
 
 export function SessionHeader() {
@@ -23,6 +24,7 @@ export function SessionHeader() {
         <span className="text-sm font-medium">{session.displayName}</span>
       </div>
       <div className="flex items-center gap-3">
+        <ThemeToggle />
         <Badge variant="outline">{roleLabel}</Badge>
         <SupportDialog
           trigger={

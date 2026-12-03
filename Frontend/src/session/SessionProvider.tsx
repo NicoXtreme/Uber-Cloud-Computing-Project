@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { toast } from 'sonner';
 import { ApiError } from '@/api/client';
 import { getUser, login as loginRequest, refreshTokens } from '@/api/auth';
 import { decodeJwtPayload } from '@/session/jwt';
@@ -66,6 +67,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       } catch (error) {
         if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
           persist(null);
+          toast.error('Tu sesión expiró. Vuelve a iniciar sesión.');
         }
         return null;
       } finally {

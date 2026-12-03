@@ -9,6 +9,7 @@ import { RiderTripView } from '@/components/RiderTripView';
 import { PaymentCard } from '@/components/PaymentCard';
 import { RatingCard } from '@/components/RatingCard';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useSession } from '@/session/useSession';
 import { useRecentCorrelationIds } from '@/hooks/useRecentCorrelationIds';
 import { useLatestLocationPolling, useTripPolling } from '@/hooks/useTripPolling';
@@ -166,8 +167,13 @@ export default function TripDetailsPage() {
     return (
       <div className="flex min-h-dvh flex-col">
         <SessionHeader />
-        <main className="flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground">
-          Cargando viaje…
+        <div className="flex flex-col gap-3 border-b border-border bg-card/40 px-6 py-4">
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-6 w-28" />
+        </div>
+        <main className="grid flex-1 gap-6 p-6 lg:grid-cols-2">
+          <Skeleton className="h-60 w-full" />
+          <Skeleton className="h-60 w-full" />
         </main>
       </div>
     );
