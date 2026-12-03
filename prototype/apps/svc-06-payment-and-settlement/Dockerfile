@@ -20,8 +20,10 @@ ENV NODE_ENV=production
 COPY --from=production-dependencies /app/node_modules ./node_modules
 COPY --from=production-dependencies /app/apps/svc-06-payment-and-settlement ./apps/svc-06-payment-and-settlement
 COPY --from=build /app/apps/svc-06-payment-and-settlement/dist ./apps/svc-06-payment-and-settlement/dist
+COPY apps/svc-06-payment-and-settlement/scripts ./apps/svc-06-payment-and-settlement/scripts
+COPY apps/svc-06-payment-and-settlement/migrations ./apps/svc-06-payment-and-settlement/migrations
 
 USER node
 HEALTHCHECK --interval=10s --timeout=2s --start-period=5s --retries=3 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:' + (process.env.SVC_06_PORT ?? 3006) + '/health/live').then(response => { if (!response.ok) process.exitCode = 1; }).catch(() => { process.exitCode = 1; })"]
-CMD ["node", "apps/svc-06-payment-and-settlement/dist/server.js"]
+CMD ["sh", "-c", "node apps/svc-06-payment-and-settlement/scripts/migrate.mjs && exec node apps/svc-06-payment-and-settlement/dist/server.js"]

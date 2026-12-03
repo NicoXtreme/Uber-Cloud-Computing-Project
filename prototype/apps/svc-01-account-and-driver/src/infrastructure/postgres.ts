@@ -19,6 +19,7 @@ export function postgresConfig(env: NodeJS.ProcessEnv = process.env): PoolConfig
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 3_000,
     statement_timeout: 10_000,
+    ssl: env.PGSSLMODE || env.DB_SSL ? { rejectUnauthorized: false } : undefined,
   };
 }
 

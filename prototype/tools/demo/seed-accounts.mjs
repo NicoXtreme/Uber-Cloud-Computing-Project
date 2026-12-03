@@ -25,6 +25,7 @@ function poolFromEnv(env = process.env) {
     user: env.SVC_01_PG_USER ?? 'svc_01',
     database: env.SVC_01_PG_DATABASE ?? 'svc_01',
     password: env.SVC_01_PG_PASSWORD ?? env.LOCAL_SVC_01_PASSWORD ?? 'local-svc01-only',
+    ssl: env.PGSSLMODE || env.DB_SSL ? { rejectUnauthorized: false } : undefined,
   });
 }
 

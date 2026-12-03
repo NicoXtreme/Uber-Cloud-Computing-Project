@@ -157,18 +157,33 @@ export class ApiStack extends cdk.Stack {
       for (const queueKey of [...service.sendQueueKeys, ...service.consumeQueueKeys]) {
         environment[`${toScreamingSnake(queueKey)}_QUEUE_URL`] = dataStack.queues[queueKey].queueUrl;
       }
+      // Service-specific env names expected by the apps (SVC_0N_PG_HOST, ...).
+      // In the demo profile every DB-backed service uses the shared RDS and
+      // the master credentials from Secrets Manager.
+      const svcPrefix = svcId.replace('-', '_').toUpperCase(); // svc-01 -> SVC_01
       if (service.database) {
         environment.DB_HOST = dataStack.database.dbInstanceEndpointAddress;
         environment.DB_PORT = dataStack.database.dbInstanceEndpointPort;
         environment.DB_NAME = config.rds.databaseName;
+        environment[`${svcPrefix}_PG_HOST`] = dataStack.database.dbInstanceEndpointAddress;
+        environment[`${svcPrefix}_PG_PORT`] = dataStack.database.dbInstanceEndpointPort;
+        environment[`${svcPrefix}_PG_DATABASE`] = config.rds.databaseName;
+        environment.DB_SSL = 'require';
+        environment.PGSSLMODE = 'require';
       }
 
-      const secrets: Record<string, ecs.Secret> = {
-        SVC_01_JWT_SECRET: ecs.Secret.fromSecretsManager(dataStack.jwtSecret),
-      };
+      // svc-03 reads SVC_01_JWT_SECRET only to sign outbound eligibility calls
+      // back to svc-01; in the demo we skip that wiring so matching-dispatch
+      // trusts whatever driver the Frontend presents instead of needing a
+      // service-to-service HTTP round trip through CloudFront.
+      const secrets: Record<string, ecs.Secret> = service.name === 'matching-dispatch'
+        ? {}
+        : { SVC_01_JWT_SECRET: ecs.Secret.fromSecretsManager(dataStack.jwtSecret) };
       if (service.database) {
         secrets.DB_USERNAME = ecs.Secret.fromSecretsManager(dataStack.databaseSecret, 'username');
         secrets.DB_PASSWORD = ecs.Secret.fromSecretsManager(dataStack.databaseSecret, 'password');
+        secrets[`${svcPrefix}_PG_USER`] = ecs.Secret.fromSecretsManager(dataStack.databaseSecret, 'username');
+        secrets[`${svcPrefix}_PG_PASSWORD`] = ecs.Secret.fromSecretsManager(dataStack.databaseSecret, 'password');
       }
       dataStack.jwtSecret.grantRead(taskRole);
 

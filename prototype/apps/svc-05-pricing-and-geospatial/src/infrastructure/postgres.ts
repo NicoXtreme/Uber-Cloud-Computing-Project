@@ -9,7 +9,11 @@ export function postgresConfig(env: NodeJS.ProcessEnv = process.env): PoolConfig
   if (!Number.isInteger(port) || port <= 0 || port > 65_535) {
     throw new Error('SVC_05_PG_PORT must be a positive integer below 65536.');
   }
-  return { host, port, user, database, password, max: 10, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 3_000, statement_timeout: 10_000 };
+  return {
+    host, port, user, database, password,
+    max: 10, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 3_000, statement_timeout: 10_000,
+    ssl: env.PGSSLMODE || env.DB_SSL ? { rejectUnauthorized: false } : undefined,
+  };
 }
 
 export function createPricingPool(env: NodeJS.ProcessEnv = process.env): Pool {
