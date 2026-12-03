@@ -4,6 +4,7 @@ import LoginPage from '@/pages/LoginPage';
 import RegisterPage from '@/pages/RegisterPage';
 import RiderDashboard from '@/pages/RiderDashboard';
 import DriverDashboard from '@/pages/DriverDashboard';
+import TripDetailsPage from '@/pages/TripDetailsPage';
 import { RoleGuard } from '@/components/RoleGuard';
 
 export const router = createBrowserRouter([
@@ -23,6 +24,14 @@ export const router = createBrowserRouter([
     element: (
       <RoleGuard roles={['driver']}>
         <DriverDashboard />
+      </RoleGuard>
+    ),
+  },
+  {
+    path: '/trips/:tripId',
+    element: (
+      <RoleGuard roles={['rider', 'driver']}>
+        <TripDetailsPage />
       </RoleGuard>
     ),
   },

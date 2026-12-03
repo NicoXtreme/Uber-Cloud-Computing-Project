@@ -186,7 +186,8 @@ export default function DriverDashboard() {
         if (cancelled) return;
         if (trip) {
           window.clearInterval(id);
-          navigate(`/trips/${tripId}`);
+          const cid = correlationRef.current;
+          navigate(cid ? `/trips/${tripId}?cid=${cid}` : `/trips/${tripId}`);
         } else if (attempts > 15) {
           window.clearInterval(id);
           toast.error('El viaje no se registró a tiempo, refresca la página');

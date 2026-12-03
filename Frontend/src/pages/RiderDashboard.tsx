@@ -98,9 +98,10 @@ export default function RiderDashboard() {
       if (redirected) return;
       setRedirected(true);
       toast.success('¡Encontramos conductor!');
-      navigate(`/trips/trip_${matched.id}`);
+      const cid = correlationId ? `?cid=${correlationId}` : '';
+      navigate(`/trips/trip_${matched.id}${cid}`);
     },
-    [navigate, redirected],
+    [navigate, redirected, correlationId],
   );
 
   const onCancelled = useCallback(() => {
