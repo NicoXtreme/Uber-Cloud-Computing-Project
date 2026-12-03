@@ -35,8 +35,7 @@ let stopConsumer: () => Promise<void> = async () => undefined;
 if (process.env.SQS_ENDPOINT) {
   void (async () => {
     try {
-      // @ts-expect-error JS modules outside TS project
-      const { createLocalSqs } = await import('../../../infra/local/elasticmq/routing.mjs');
+      const { createLocalSqs } = await import('./infrastructure/local-events.js');
       // @ts-expect-error JS modules outside TS project
       const consumer = await import('../scripts/trip-completed-consumer.mjs');
       const sqs = createLocalSqs(process.env.SQS_ENDPOINT);

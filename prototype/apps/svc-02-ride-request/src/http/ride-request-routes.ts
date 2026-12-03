@@ -55,7 +55,8 @@ export function createRideRequestRouter({ repository, verifyBearerToken, getQuot
     let quote: NewRideRequest['quote'];
     try {
       quote = await getQuote(input, response.locals.trace.correlationId);
-    } catch {
+    } catch (err) {
+      console.error('[ride-request][getQuote]', (err as Error)?.name, (err as Error)?.message, (err as any)?.code, (err as any)?.cause?.message);
       throw new RideHttpError(503);
     }
 
@@ -63,6 +64,7 @@ export function createRideRequestRouter({ repository, verifyBearerToken, getQuot
     try {
       stored = await repository.create({ ...input, id: randomUUID(), riderId: response.locals.riderId, quote });
     } catch (error) {
+      console.error('[ride-request][create]', (error as Error)?.name, (error as Error)?.message, (error as any)?.code, (error as any)?.cause?.message);
       // The request body and rider ID were validated before sourcing the quote.
       if (error instanceof RideRequestDomainError) throw new RideHttpError(503);
       throw error;

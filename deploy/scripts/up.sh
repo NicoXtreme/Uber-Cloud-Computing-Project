@@ -35,9 +35,8 @@ step "5/7 Deploy Network/Data/Logging/Api/Frontend (RDS and CloudFront are slow)
   --require-approval never \
   --concurrency 2)
 
-step "6/7 Activate PostGIS on RDS (requires ECS Exec, see 06-up-despliegue.md)"
-echo "    Run this ONCE manually after the first deploy (if svc-05 complains about missing postgis):"
-echo "    ./deploy/scripts/activate-postgis.sh"
+step "6/7 Apply demo fixes (hardcoded tables, SQS queues, IAM, PostGIS, seed users)"
+"${HERE}/apply-demo-fixes.sh"
 
 step "7/7 Build and sync Frontend"
 "${HERE}/push-frontend.sh"

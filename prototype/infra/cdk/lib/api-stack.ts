@@ -149,6 +149,9 @@ export class ApiStack extends cdk.Stack {
         HOST: '0.0.0.0',
         LOG_LEVEL: config.ecs.logLevel,
         SVC_01_JWT_ISSUER: 'svc-01',
+        // Truthy marker so the services run their SQS consumer/publisher blocks.
+        // The createLocalSqs() shim treats any *.amazonaws.com URL as cloud mode.
+        SQS_ENDPOINT: `https://sqs.${config.region}.amazonaws.com/`,
       };
 
       for (const tableKey of service.tableKeys) {

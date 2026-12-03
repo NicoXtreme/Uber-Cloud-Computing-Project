@@ -1,4 +1,16 @@
-import { URL } from 'node:url';
+// Shared SQS routing used by every service in the cluster.
+// In the cloud (SQS_ENDPOINT unset or an *.amazonaws.com URL) it talks to real
+// AWS SQS via the SDK. Locally, point SQS_ENDPOINT at the elasticmq origin and
+// it signs with dummy credentials.
+
+import {
+  SQSClient,
+  GetQueueUrlCommand,
+  SendMessageCommand,
+  ReceiveMessageCommand,
+  DeleteMessageCommand,
+  ListQueuesCommand,
+} from '@aws-sdk/client-sqs';
 
 const routes = new Map([
   ['RideRequested', ['svc-03', 'svc-05', 'demo-worker']],
@@ -15,40 +27,40 @@ const routes = new Map([
 
 export function queuesFor(type) {
   const consumers = routes.get(type);
-  if (!consumers) throw new Error('No local event route is configured.');
+  if (!consumers) throw new Error('No event route is configured for ' + type);
   return consumers.map((consumer) => `${consumer}-events`);
 }
 
 export function createLocalSqs(endpoint) {
-  const url = new URL(endpoint);
-  if (url.protocol !== 'http:' || !['localhost', '127.0.0.1', '[::1]', 'elasticmq'].includes(url.hostname) ||
-      url.href !== `${url.origin}/`) {
-    throw new Error('SQS_ENDPOINT must be a trusted local ElasticMQ origin.');
+  const config = { region: process.env.AWS_REGION ?? 'us-east-1' };
+  const isLocal = endpoint && !/\.amazonaws\.com\b/.test(endpoint);
+  if (isLocal) {
+    const url = new URL(endpoint);
+    config.endpoint = url.origin;
+    config.credentials = { accessKeyId: 'LocalOnly', secretAccessKey: 'LocalOnlySecret' };
   }
-
+  const client = new SQSClient(config);
+  const factory = {
+    GetQueueUrl: GetQueueUrlCommand,
+    SendMessage: SendMessageCommand,
+    ReceiveMessage: ReceiveMessageCommand,
+    DeleteMessage: DeleteMessageCommand,
+    ListQueues: ListQueuesCommand,
+  };
   return async (operation, input) => {
-    const response = await globalThis.fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-amz-json-1.0', 'X-Amz-Target': `AmazonSQS.${operation}` },
-      body: JSON.stringify(input),
-      redirect: 'error',
-      signal: globalThis.AbortSignal.timeout(7000),
-    });
-    if (!response.ok) {
-      await response.body?.cancel();
-      throw new Error(`Local SQS operation failed with status ${response.status}.`);
-    }
-    const body = await response.text();
-    return body ? JSON.parse(body) : {};
+    const Command = factory[operation];
+    if (!Command) throw new Error('Unsupported SQS operation: ' + operation);
+    return await client.send(new Command(input));
   };
 }
 
 export async function publishLocalEvent(sqs, event) {
+  const { eventType, type } = event ?? {};
   const message = JSON.stringify(event);
-  const copies = await Promise.allSettled(queuesFor(event.type).map(async (QueueName) => {
+  const copies = await Promise.allSettled(queuesFor(eventType ?? type ?? '').map(async (QueueName) => {
     const { QueueUrl } = await sqs('GetQueueUrl', { QueueName });
     const { MessageId } = await sqs('SendMessage', { QueueUrl, MessageBody: message });
-    if (!MessageId) throw new Error('Local SQS did not acknowledge the copy.');
+    if (!MessageId) throw new Error('SQS did not acknowledge the copy.');
   }));
-  if (copies.some(({ status }) => status === 'rejected')) throw new Error('Local event fan-out did not finish.');
+  if (copies.some(({ status }) => status === 'rejected')) throw new Error('Event fan-out did not finish.');
 }

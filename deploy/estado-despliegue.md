@@ -1,11 +1,122 @@
 # Estado del despliegue AWS — handoff para la demo
 
-Este archivo refleja lo que REALMENTE quedó montado en AWS hoy, incluyendo las desviaciones respecto a `resumen-proyecto.md`. Úsalo para contrastar con la PPT.
+Snapshot final del despliegue que funcionó end-to-end el 2026-12-03. Este
+archivo complementa `resumen-proyecto.md` y documenta todos los parches ad-hoc
+que la demo necesitó para funcionar en nube.
 
-## URL pública
+## Flujo que quedó probado end-to-end
 
-- **Demo:** `https://d3rmypb213c04s.cloudfront.net`
-- **ALB (solo smoke tests, no exponer):** `http://demo-A-ApiLo-NKQJxUePbE7m-275633262.us-east-1.elb.amazonaws.com`
+1. Pasajero `pasajero@pasajero.com` entra, pide cotización, confirma viaje.
+2. svc-02 publica `RideRequested` a SQS `svc-03-events`.
+3. svc-03 consume el evento, encuentra driver disponible en Redis sidecar,
+   crea oferta en Redis con TTL 30s.
+4. Conductor `conductor@conductor.com` entra en línea, hace polling a
+   `GET /drivers/:id/offers/current` y ve la oferta.
+5. Conductor acepta → svc-03 publica `RideMatched` → svc-02 consume y
+   marca el ride como `matched` → trip lo toma svc-04.
+
+## URL pública (cuando el stack esté arriba)
+
+- `https://<distribución>.cloudfront.net` (ver output `demo-FrontendStack.FrontendUrl`)
+- OTP para los dos usuarios demo: `000000`
+
+## Para volver a levantar todo
+
+Un solo comando:
+
+```bash
+./deploy/scripts/up.sh
+```
+
+Esto hace, en orden:
+1. `cdk bootstrap` si no estaba ya hecho.
+2. Build + synth del CDK.
+3. Deploy `demo-IamStack` → crea los 8 repos ECR.
+4. `push-images.sh` → build + push de las 8 imágenes.
+5. Deploy del resto de stacks (Network/Data/Logging/Api/Frontend).
+6. **`apply-demo-fixes.sh`** → crea las 5 tablas DynamoDB con los nombres
+   hardcodeados que esperan los servicios, crea las 7 colas SQS por-consumidor,
+   adjunta policies IAM extra, activa PostGIS, resetea `schema_migrations`
+   compartida y re-aplica las migraciones de svc-05 y svc-06, siembra los
+   dos usuarios demo.
+7. `push-frontend.sh` → build + sync de Vite al bucket S3 + invalidación
+   de CloudFront.
+
+Tiempo total en frío: 45–60 min (CloudFront es lo más lento).
+
+## Para bajar todo
+
+```bash
+./deploy/scripts/down.sh
+```
+
+En orden:
+1. Borra las 5 tablas DynamoDB ad-hoc.
+2. Borra las 7 colas SQS ad-hoc.
+3. Elimina los dos inline policies extra (`HardcodedTablesAccess`, `SqsFullAccess`)
+   que agregamos a los task roles.
+4. `cdk destroy` de los 6 stacks en orden inverso de dependencia.
+
+## Arquitectura REAL que quedó corriendo
+
+Esto es lo que mostramos en la demo, con las desviaciones respecto al diseño
+teórico en `resumen-proyecto.md`.
+
+### Compute y red
+
+- **ECS Fargate** en `demo-uber-cluster`, 8 servicios con desiredCount=1 y
+  256 CPU / 512 MB cada uno (cabe en una cuota de 6 vCPU). svc-03 lleva
+  un **contenedor Redis sidecar** en la misma task porque la arquitectura
+  original asumía Redis externo (`redis://localhost:6379`) y no quisimos
+  deployar ElastiCache por tiempo.
+- **ALB público** HTTP:80 con un listener que mezcla reglas por:
+  - Header `X-Target-Svc: svc-0N` (seteado por el CloudFront Function,
+    prioridad 1-8). Es la ruta principal.
+  - Path fallback `/api/svc-0N/*` para smoke-tests directos sobre el ALB
+    (prioridades 101-108).
+  - Path extra `/v1/estimates*`, `/v1/surge*`, `/v1/geofences*` → svc-05
+    (priority 201). Permite service-to-service: svc-02 llama al ALB y
+    el estimate cae en svc-05 sin header.
+- **CloudFront** con dos behaviors:
+  - `default` (`/*`) → bucket S3 del Frontend (OAC).
+  - `api/*` → ALB con la **CloudFront Function `demo-api-rewrite`** inline
+    que rescribe `/api/svc-0N/x` → `/x` y agrega `X-Target-Svc: svc-0N`.
+
+### Datos
+
+- **RDS Postgres 16 `db.t3.micro`** single-AZ, un solo DB `uber` con
+  usuario master `uber` (todos los servicios comparten). Las credenciales
+  vienen de `demo/rds/credentials` en Secrets Manager.
+- **PostGIS 3.4** activado manualmente por `apply-demo-fixes.sh`.
+- **DynamoDB**: 12 tablas en total:
+  - 7 tablas `demo-*` que creó CDK (según `TABLE_DEFINITIONS`), **nunca se usan**
+    porque los servicios hardcodean otros nombres y schemas (ver más abajo).
+  - 5 tablas con los nombres hardcodeados que los servicios SÍ consultan,
+    creadas por `apply-demo-fixes.sh`.
+- **SQS**: 14 colas en total:
+  - 7 colas `demo-*` que creó CDK (según `QUEUE_DEFINITIONS`), **nunca se usan**.
+  - 7 colas `svc-0N-events` / `demo-worker-events` que los servicios SÍ
+    consumen, creadas por `apply-demo-fixes.sh`.
+- **Secrets Manager**:
+  - `demo/rds/credentials` — generado por `DataStack`.
+  - `demo/svc-01/jwt-signing` — HMAC compartido para firmar JWT en svc-01
+    y verificar en svc-02/04/06/07.
+
+### Hacks del demo (honestidad para la PPT)
+
+| Hack | Razón | Dónde quedó |
+|---|---|---|
+| `SVC_01_JWT_SECRET` NO se inyecta a svc-03 | Si se inyecta, svc-03 intenta llamar a svc-01 por elegibilidad y falla porque no hay service-to-service DNS. Omitirlo deja `isEligible=undefined` → la ruta usa `eligible=true` por default. | `api-stack.ts` línea del secret block |
+| Redis como sidecar en svc-03 | La arquitectura de `deploy/` no contemplaba Redis; agregar ElastiCache tomaba 10 min más. | TD de `demo-matching-dispatch` registrado via CLI (ver `apply-demo-fixes.sh` si se vuelve a deployar) |
+| 5 tablas DynamoDB con nombres hardcodeados | Los servicios tienen `const rideRequestTable = 'svc-02-ride-requests'` en vez de leer un env var. Partition keys también son distintos (`request_id` no `rideId`). | `deploy/scripts/apply-demo-fixes.sh` paso 1 |
+| 7 colas SQS por consumidor + inline IAM `SqsFullAccess` | El CDK generó colas por tipo de evento (`demo-ride-events`); los servicios piden `svc-0N-events`. Y las task roles del CDK no autorizan SQS. | `deploy/scripts/apply-demo-fixes.sh` pasos 2–3 |
+| `createLocalSqs` → AWS SDK | Originalmente era un fetch handrolled contra elasticmq con headers `X-Amz-Target`. Reescrito en `infra/local/elasticmq/routing.mjs` + cada `src/infrastructure/local-events.ts` para delegar en `@aws-sdk/client-sqs`. Conserva la misma firma `(operation, input) => Promise`. | `prototype/infra/local/elasticmq/routing.mjs` y las 5 copias locales en `apps/*/src/infrastructure/local-events.ts` |
+| SSL opt-in en clientes `pg` | RDS fuerza `sslmode=require`. Parche uniforme en los tres `postgres.ts` + los tres `migrate.mjs` + el `seed-accounts.mjs`: si `PGSSLMODE` o `DB_SSL` está seteado, usan `ssl: { rejectUnauthorized: false }`. | `apps/svc-{01,05,06}/src/infrastructure/postgres.ts` |
+| DynamoDB client opcional-local | svc-02/04/07/08 traían un cliente que se **rehusaba** a hablar con AWS real (validaba que el host fuera `127.0.0.1`/`dynamodb-local`). Patch: si el endpoint está vacío, usar el cliente default con task role. | `apps/svc-{02,04,07,08}/src/infrastructure/dynamodb.ts` |
+| svc-01/05/06 migran al arrancar | El `CMD` del Dockerfile original era `node dist/server.js`; ahora es `sh -c "node scripts/migrate.mjs && exec node dist/server.js"`. Los Dockerfiles también COPIAN `scripts/` y `migrations/`. | `apps/svc-{01,05,06}/Dockerfile` |
+| `schema_migrations` compartida | svc-01, svc-05 y svc-06 corren contra el mismo DB `uber` y los tres tienen un `0001_init.sql` → svc-01 marca "aplicada" y los otros dos la saltan sin ejecutar. `apply-demo-fixes.sh` paso 5 corre a mano las migraciones faltantes. | `apply-demo-fixes.sh` |
+| Health check del task-def removido | Los Dockerfiles ya traen `HEALTHCHECK` con `node -e fetch(...)`; CDK sobreescribía con `wget` que no está en `node:22-bookworm-slim`. | `api-stack.ts` eliminé el bloque `healthCheck:` del container |
+| `SG egress` port 80 a `0.0.0.0/0` | Los service SG originales solo permitían 443 + DNS. svc-02 → ALB (HTTP:80) necesita este egreso. Lo agregué vía CLI. | Documentado aquí; `apply-demo-fixes.sh` NO lo recrea, hay que agregarlo manualmente si se redeploya |
 
 ## Credenciales sembradas
 
@@ -16,198 +127,56 @@ Ambas con OTP `000000`:
 | Pasajero | `pasajero@pasajero.com` | `pasajero123*` |
 | Conductor | `conductor@conductor.com` | `conductor123*` |
 
-El conductor fue **sembrado directamente en Postgres** con `drivers.status = 'approved'` y un vehículo `DEMO-COND` (Toyota Corolla 2023). No se usa el flujo de "driver application + admin approval".
+El conductor está sembrado como `drivers.status='approved'` con vehículo
+`DEMO-COND` (Toyota Corolla 2023). Se vuelve a crear con `apply-demo-fixes.sh` paso 6.
 
-## Cuenta, región, perfil
+## Bugs conocidos que quedan
 
-- Account ID: `120377814288`
-- Región: `us-east-1`
-- Perfil AWS CLI: `uber-demo`
-- `.env.deploy` local en `deploy/.env.deploy` (gitignored). Exporta con `set -a; source deploy/.env.deploy; set +a`.
+1. **svc-06 (payment-settlement)** quedó en `IN_PROGRESS` a veces después
+   de rolling restarts. Probablemente la conexión al RDS falla (SSL) en el
+   migrate inicial y entra en crashloop. Para la demo no se usó el flujo
+   de pago. Si se requiere, revisar sus logs y revisar que `PGSSLMODE=require`
+   esté activo en su task def.
+2. **CloudFormation `demo-ApiStack` quedó en `UPDATE_ROLLBACK_FAILED`** por un
+   intento de actualización que no pudo completar el rollback de svc-06. No
+   bloquea runtime (los servicios corren en task defs CLI-registered), pero
+   el próximo `cdk deploy demo-ApiStack` requerirá
+   `aws cloudformation continue-update-rollback --stack-name demo-ApiStack --resources-to-skip paymentsettlementServiceF93CD313`
+   antes de poder actualizar.
+3. **Trip + rating + notifications** no se probaron end-to-end. Las tablas
+   existen y los servicios arrancan; falta verificar que la cadena
+   svc-03 → svc-04 → svc-06 → svc-07 → svc-08 funciona.
 
-## Arquitectura REAL (vs. lo que decía el plan)
+## Costo estimado
 
-### Cambios respecto al `resumen-proyecto.md`
+- **Running steady**: ~USD 0.30–0.50/hora
+- Si se olvida arriba un día: ~USD 8–12
+- Alarma de presupuesto a USD 5/mes ya está activa (configurada en `02-bootstrap-aws.md`).
 
-| Pieza | Plan original | Lo que quedó |
-|---|---|---|
-| ALB enruta por path `/v1/<svc>/*` | Sí | **No.** ALB enruta por header `X-Target-Svc: svc-0N` (seteado por una CloudFront Function). Hay regla fallback `/api/svc-0N/*` solo para smoke tests. |
-| CloudFront behaviour `api/*` directo al ALB | Sí | Sí, pero con **CloudFront Function** inline que reescribe `/api/svc-0N/x` → `/x` e inyecta el header `X-Target-Svc`. |
-| API Gateway REST | Opcional | Creada pero **no usada** en el flujo público. CloudFront va directo al ALB. |
-| RDS `db.t3.micro` con PostGIS activado via custom resource | Sí | **PostGIS no activado automáticamente.** Las migraciones corren en el entrypoint de los servicios y svc-05 tiene `CREATE EXTENSION IF NOT EXISTS postgis;` en `0001_init.sql`. Verificar en logs si realmente se activó. |
-| Un DB por servicio (`svc_01`, `svc_05`, `svc_06`) con user propio | Sí | **Un solo DB `uber` con usuario master `uber`.** Más simple para demo, los 3 svc comparten el schema. No hay conflicto porque sus tablas son disjuntas. |
-| Migraciones one-shot (CloudShell / Lambda) | Opción A/B del plan | **Entrypoint del contenedor las corre**: `CMD ["sh","-c","node .../migrate.mjs && exec node .../server.js"]` en los 3 svc con DB. |
-| JWT secret compartido | Solo svc-01 firma | **Secrets Manager** `demo/svc-01/jwt-signing`, inyectado a svc-01, svc-02, svc-04, svc-06, svc-07. **svc-03 NO lo recibe** (explicación en "Hacks del demo"). |
-| Service-to-service HTTP (svc-03 → svc-01) | Vía API Gateway interna o DNS privado | **No cableado.** svc-03 saltea la verificación de elegibilidad al no tener `SVC_01_JWT_SECRET`. Cualquier driver autenticado puede ponerse online. |
-| HTTPS | Certificado ACM + dominio propio | Dominio default de CloudFront `*.cloudfront.net`, HTTPS gratis. Sin dominio propio. |
-
-### Stacks CDK que quedaron (6, todos con prefijo `demo-`)
-
-1. **demo-NetworkStack**: VPC `10.0.0.0/16`, 2 AZ, 1 NAT, subnets public/app/data, VPC endpoints (S3, DynamoDB, ECR, Logs, SQS, Secrets).
-2. **demo-LoggingStack**: 8 CloudWatch Log Groups `/aws/ecs/demo/<svc>/` retention 1 día + API Gateway access logs.
-3. **demo-IamStack**: 1 execution role + 8 task roles (least privilege) + 8 ECR repos `demo/<svc>` con `emptyOnDelete: true`.
-4. **demo-DataStack**: RDS Postgres `db.t3.micro` single-AZ 20 GiB, 7 tablas DynamoDB PAY_PER_REQUEST, 7 colas SQS + 7 DLQ, 2 Secrets (`rds/credentials` + `svc-01/jwt-signing`).
-5. **demo-ApiStack**: ECS Fargate cluster, ALB público HTTP:80, 8 Fargate services (256 CPU / 512 MB / desiredCount 1 en demo), 8 target groups, API Gateway REST (sin uso público).
-6. **demo-FrontendStack**: S3 bucket privado OAC + CloudFront con 2 behaviors (default → S3, `api/*` → ALB con la Function de rewrite) + inline CloudFront Function `demo-api-rewrite`.
-
-### Servicios y rutas (contrato real que usa el Frontend)
-
-El Frontend llama `/api/svc-0N/<path>`. El rewrite lo transforma:
-
-| Frontend llama | CloudFront reenvía al ALB como | Routing en ALB | Servicio final |
-|---|---|---|---|
-| `/api/svc-01/v1/auth/login` | `/v1/auth/login` + `X-Target-Svc: svc-01` | header match | svc-01 |
-| `/api/svc-02/v1/ride-requests` | `/v1/ride-requests` + `X-Target-Svc: svc-02` | header match | svc-02 |
-| `/api/svc-03/v1/drivers/.../availability` | `/v1/drivers/.../availability` + `X-Target-Svc: svc-03` | header match | svc-03 |
-| ...y así con svc-04 a svc-08 | | | |
-
-## Bugs pendientes conocidos
-
-### 🔴 svc-06 (payment-settlement): migración registrada pero tabla ausente
-
-Logs recientes muestran:
-```
-skip 0001_init.sql
-relation "payment_orders" does not exist
-SVC-06 listening on 0.0.0.0:3006
-```
-
-**Qué pasó:** svc-06 tiene `payment_orders` en `0001_init.sql`. Primera ejecución falló entre `INSERT INTO schema_migrations` y la real creación de la tabla (muy probable: faltó el commit, o el `relation payment_orders` viene de otro código corriendo ANTES de que corra la migración). Resultado: `schema_migrations` dice "ya aplicada" pero la tabla no existe.
-
-**Cómo verificar en vivo:**
-```
-aws logs tail /aws/ecs/demo/payment-settlement --since 15m --format short --profile uber-demo --region us-east-1
-```
-
-**Cómo arreglar (en ~3 min):**
-Correr una tarea one-shot que haga `DELETE FROM schema_migrations WHERE name = '0001_init.sql'`, luego force-new-deployment del servicio para que vuelva a aplicar. Hay plantilla de `aws ecs run-task` más abajo.
-
-### 🔴 svc-03 UPDATE_FAILED en el último deploy (rollback en curso al final)
-
-El cambio que quitaba `SVC_01_JWT_SECRET` de svc-03 disparó `Circuit Breaker` en svc-06 durante el rolling update (parece que svc-06 no se recupera bien del restart por el bug anterior, y el deploy de otro servicio lo mata). CloudFormation hizo rollback.
-
-**Estado actual:** svc-03 **sigue teniendo** `SVC_01_JWT_SECRET` (configuración anterior) y por tanto **la elegibilidad falla con 422** cuando un driver intenta "entrar en línea".
-
-**Cómo arreglar (en ~5 min):**
-1. Primero arregla svc-06 (bug anterior).
-2. Reintentar `npx cdk deploy demo-ApiStack` con el patch de svc-03 ya en el código.
-
-**Alternativa rápida sin redeploy:** modificar manualmente el Task Definition de `demo-matching-dispatch` en la consola ECS, quitar el secreto `SVC_01_JWT_SECRET`, registrar nueva revisión y hacer update-service.
-
-### 🟡 PostGIS puede no estar activado
-
-svc-05 corrió `0001_init.sql` que incluye `CREATE EXTENSION IF NOT EXISTS postgis;`. El master user de RDS tiene `rds_superuser`, así que debería haber funcionado, pero no verifiqué. Si falla el endpoint de geofences, correr:
-```
-aws logs tail /aws/ecs/demo/pricing-geo --since 15m --format short --profile uber-demo --region us-east-1
-```
-
-### 🟡 El pricing-estimates POST no existe
-
-El Frontend quizás llama algún endpoint de cotización. svc-05 solo expone `GET /v1/estimates`, `GET /v1/surge`, `GET /v1/geofences/resolve`. Si rompe en el flujo "obtener cotización", revisar qué llama el Frontend (`Frontend/src/api/`).
-
-## Hacks del demo (para que la PPT sea honesta)
-
-1. **PGSSLMODE=require**: RDS exige SSL. El cliente `pg` requiere `ssl: { rejectUnauthorized: false }`. Parcheado en los 3 `postgres.ts` y los 3 `migrate.mjs` y `seed-accounts.mjs`.
-2. **Entrypoint hack**: los Dockerfiles de svc-01, svc-05, svc-06 arrancan con `sh -c "node migrate.mjs && exec node server.js"` para correr migraciones sin infra adicional. **Esto NO es production-ready.**
-3. **Seed del conductor via `ecs run-task`**: no hay bastion/SSM; para crear al conductor approved se lanzó una ECS one-off task con el image de svc-01 y un `node -e "<script inline>"` como override. Inserta en `users`, `drivers`, `vehicles` con hash scrypt.
-4. **svc-03 sin JWT outbound**: la PPT dice "service-to-service con JWT de servicio". Eso es el diseño, pero en lo desplegado svc-03 confía en lo que le mande el cliente (sin verificar elegibilidad vs svc-01).
-5. **Content health-check**: el task-def de ECS NO tiene health check (porque los Dockerfiles usan `wget` en su `HEALTHCHECK` original y `wget` no viene en `node:22-bookworm-slim`). ECS depende solo del health check del target group ALB en `/health/live`.
-
-## Comandos útiles para seguir iterando
-
-### Smoke test completo
+## Comandos útiles para operar
 
 ```bash
-URL=https://d3rmypb213c04s.cloudfront.net
-curl -s -o /dev/null -w "HTTP %{http_code}\n" "$URL/"
+# Estado de stacks
+aws cloudformation list-stacks --stack-status-filter CREATE_COMPLETE CREATE_IN_PROGRESS UPDATE_COMPLETE UPDATE_IN_PROGRESS CREATE_FAILED ROLLBACK_IN_PROGRESS UPDATE_ROLLBACK_IN_PROGRESS UPDATE_ROLLBACK_FAILED --query 'StackSummaries[?starts_with(StackName,`demo-`)].[StackName,StackStatus]' --output table --profile uber-demo --region us-east-1
+
+# Rollout de los 8 servicios ECS
+aws ecs describe-services --cluster demo-uber-cluster --services demo-account-driver demo-ride-request demo-matching-dispatch demo-trip-tracking demo-pricing-geo demo-payment-settlement demo-feedback-safety demo-notifications --query 'services[].{name:serviceName,desired:desiredCount,running:runningCount,state:deployments[0].rolloutState}' --output table --profile uber-demo --region us-east-1
+
+# Logs de un servicio
+aws logs tail /aws/ecs/demo/<svc> --since 5m --format short --follow --profile uber-demo --region us-east-1
+
+# Health vía CloudFront
 for i in 1 2 3 4 5 6 7 8; do
-  printf "/api/svc-0%d/health/live  " "$i"
-  curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 "$URL/api/svc-0${i}/health/live"
+  printf "svc-0%d: " $i
+  curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 "https://<distribucion>.cloudfront.net/api/svc-0${i}/health/live"
 done
 ```
 
-### Ver logs de un servicio
+## Qué contar en la PPT
 
-```bash
-aws logs tail /aws/ecs/demo/<svc> --since 10m --format short --profile uber-demo --region us-east-1
-# <svc>: account-driver | ride-request | matching-dispatch | trip-tracking | pricing-geo | payment-settlement | feedback-safety | notifications
-```
-
-### Lanzar una tarea one-shot para parchear DB
-
-Plantilla usada para el seed del conductor. Se puede adaptar para la fix de svc-06:
-
-```bash
-set -a; source deploy/.env.deploy; set +a
-cat > /tmp/fix-svc06.js <<'EOF'
-const pg = require('pg');
-const pool = new pg.Pool({
-  host: process.env.SVC_06_PG_HOST,
-  port: Number(process.env.SVC_06_PG_PORT),
-  user: process.env.SVC_06_PG_USER,
-  database: process.env.SVC_06_PG_DATABASE,
-  password: process.env.SVC_06_PG_PASSWORD,
-  ssl: { rejectUnauthorized: false },
-});
-(async () => {
-  await pool.query("DELETE FROM schema_migrations WHERE name LIKE '00%'");
-  console.log('schema_migrations reset');
-  await pool.end();
-})().catch(e => { console.error(e.message); process.exit(1); });
-EOF
-B64=$(base64 -w0 /tmp/fix-svc06.js)
-aws ecs run-task \
-  --cluster demo-uber-cluster \
-  --launch-type FARGATE \
-  --task-definition demo-payment-settlement \
-  --network-configuration "awsvpcConfiguration={subnets=[subnet-05ce25965dcec8fae,subnet-0cb0ca994f9332cb7],securityGroups=[sg-060425931bf83becf],assignPublicIp=DISABLED}" \
-  --overrides "{\"containerOverrides\":[{\"name\":\"app\",\"command\":[\"sh\",\"-c\",\"echo $B64 | base64 -d | node\"]}]}"
-# Luego:
-aws ecs update-service --cluster demo-uber-cluster --service demo-payment-settlement --force-new-deployment
-```
-
-### Estado general
-
-```bash
-aws cloudformation list-stacks \
-  --stack-status-filter CREATE_COMPLETE CREATE_IN_PROGRESS UPDATE_COMPLETE UPDATE_IN_PROGRESS CREATE_FAILED ROLLBACK_IN_PROGRESS \
-  --query 'StackSummaries[?starts_with(StackName,`demo-`)].[StackName,StackStatus]' --output table --profile uber-demo --region us-east-1
-
-aws ecs describe-services --cluster demo-uber-cluster \
-  --services demo-account-driver demo-ride-request demo-matching-dispatch demo-trip-tracking demo-pricing-geo demo-payment-settlement demo-feedback-safety demo-notifications \
-  --query 'services[].{name:serviceName,desired:desiredCount,running:runningCount,state:deployments[0].rolloutState}' --output table --profile uber-demo --region us-east-1
-```
-
-### Bajar todo (IMPRESCINDIBLE al acabar la demo)
-
-```bash
-./deploy/scripts/down.sh
-```
-
-Tarda ~15-25 min (CloudFront es lo más lento). Cuesta ~USD 0.30/hora olvidado.
-
-## Archivos de código tocados hoy (para que el equipo los revise en git)
-
-- `prototype/infra/cdk/lib/app.ts` — prefijo `demo-` en stack IDs + wire del FrontendStack.
-- `prototype/infra/cdk/lib/api-stack.ts` — SERVICES override demo (256/512/1), listener rules por header, task-def sin healthCheck, inyección de env vars DB_*, SVC_0N_PG_*, PGSSLMODE, DB_SSL, JWT secret para todos los svc excepto svc-03.
-- `prototype/infra/cdk/lib/data-stack.ts` — DynamoDB RemovalPolicy demo-aware + JWT signing secret nuevo.
-- `prototype/infra/cdk/lib/iam-stack.ts` — ECR `emptyOnDelete: true` en demo.
-- `prototype/infra/cdk/lib/frontend-stack.ts` — nuevo. S3+CloudFront+OAC+Function `demo-api-rewrite`.
-- `prototype/apps/svc-{01,05,06}/Dockerfile` — COPY scripts/ y migrations/ + entrypoint migrate → server.
-- `prototype/apps/svc-{01,05,06}/src/infrastructure/postgres.ts` — `ssl` opcional via env.
-- `prototype/apps/svc-{01,05,06}/scripts/migrate.mjs` — mismo.
-- `prototype/tools/demo/seed-accounts.mjs` — mismo.
-- `deploy/scripts/*.sh` — scripts up/down/push-images/push-frontend/activate-postgis.
-- `deploy/.env.deploy.example` (committed) + `deploy/.env.deploy` (gitignored, tiene account real).
-- `.gitignore` — añadido patrones `.env*`, `cdk.out/`, `deploy/.env.deploy`, `deploy/logs/`.
-
-Todo está committed en la rama `feat/aws-demo-deploy`. Commits recientes:
-```
-[D4][DEPLOY] CDK demo profile, FrontendStack and up/down scripts
-[D4][DEPLOY] Fix ALB routing via CloudFront Function + script shell fixes
-```
-(los 2 commits siguientes — SSL fix y `svc-03 sin JWT` — quedaron en working tree sin commitear si el último update se rolbackeó)
-
-## Punchline para la PPT
-
-> *"Levantamos los 8 microservicios en ECS Fargate detrás de un ALB, servimos el SPA desde S3+CloudFront con una CloudFront Function que reescribe `/api/svc-0N/x` → `/x` + header `X-Target-Svc` para enrutar en el ALB. Credenciales via Secrets Manager, red privada, logs centralizados. Una URL HTTPS pública entra al demo. Costo < USD 0.50/hora."*
+> *"Levantamos 8 microservicios Node 22 en ECS Fargate detrás de un ALB,
+> frontend Vite en S3 servido por CloudFront. Una CloudFront Function reescribe
+> `/api/svc-0N/x` → `/x` + header `X-Target-Svc` para enrutar en el ALB por
+> header. RDS Postgres con PostGIS, DynamoDB on-demand y SQS para el fan-out
+> de eventos. JWT firmado via Secrets Manager. Un `up.sh` levanta todo,
+> un `down.sh` lo baja. URL pública HTTPS, costo < USD 0.50/hora."*

@@ -17,8 +17,7 @@ void (async () => {
   const { app, close } = await loadApp();
   let stopPolling = () => undefined;
   if (process.env.SQS_ENDPOINT) {
-    // @ts-expect-error JS modules outside TS project
-    const { createLocalSqs } = await import('../../../infra/local/elasticmq/routing.mjs');
+    const { createLocalSqs } = await import('./infrastructure/local-events.js');
     // @ts-expect-error JS modules outside TS project
     const { pollMatchingOutcomes } = await import('../scripts/matching-consumer.mjs');
     // @ts-expect-error JS modules outside TS project
