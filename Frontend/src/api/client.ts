@@ -34,3 +34,28 @@ export async function apiFetch<T>(path: string, options: FetchOptions = {}): Pro
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
+
+export type AuthHooks = {
+  getAccessToken: () => string | null;
+  refreshAccessToken: () => Promise<string | null>;
+  onAuthFailure: () => void;
+};
+
+export async function authFetch<T>(
+  path: string,
+  options: FetchOptions,
+  auth: AuthHooks,
+): Promise<T> {
+  const token = options.token ?? auth.getAccessToken() ?? undefined;
+  try {
+    return await apiFetch<T>(path, { ...options, token });
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 401) throw error;
+    const nextToken = await auth.refreshAccessToken().catch(() => null);
+    if (!nextToken) {
+      auth.onAuthFailure();
+      throw error;
+    }
+    return apiFetch<T>(path, { ...options, token: nextToken });
+  }
+}

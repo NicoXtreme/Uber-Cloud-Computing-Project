@@ -1,0 +1,32 @@
+import { useNavigate } from 'react-router-dom';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { useSession } from '@/session/useSession';
+
+export function SessionHeader() {
+  const { session, logout } = useSession();
+  const navigate = useNavigate();
+  if (!session) return null;
+
+  const roleLabel = session.role === 'driver' ? 'Conductor' : 'Pasajero';
+
+  function onLogout() {
+    logout();
+    navigate('/login', { replace: true });
+  }
+
+  return (
+    <header className="flex items-center justify-between border-b border-border bg-card/40 px-6 py-3">
+      <div className="flex flex-col">
+        <span className="text-xs uppercase tracking-widest text-muted-foreground">Uber-Cloud</span>
+        <span className="text-sm font-medium">{session.displayName}</span>
+      </div>
+      <div className="flex items-center gap-3">
+        <Badge variant="outline">{roleLabel}</Badge>
+        <Button size="sm" variant="secondary" onClick={onLogout}>
+          Cerrar sesión
+        </Button>
+      </div>
+    </header>
+  );
+}
