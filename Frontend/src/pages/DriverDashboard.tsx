@@ -10,6 +10,7 @@ import { getTripById } from '@/api/trips';
 import type { GeoPoint } from '@/api/rides';
 import { useSession } from '@/session/useSession';
 import { useOfferPolling } from '@/hooks/useOfferPolling';
+import { useRecentCorrelationIds } from '@/hooks/useRecentCorrelationIds';
 
 const HEARTBEAT_SECONDS = 30;
 const CENTRO: GeoPoint = { latitude: 4.6097, longitude: -74.0817 };
@@ -18,6 +19,7 @@ export default function DriverDashboard() {
   const { session } = useSession();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { push: pushCorrelationId } = useRecentCorrelationIds();
 
   const [location, setLocation] = useState<GeoPoint>(CENTRO);
   const [online, setOnline] = useState(false);
@@ -58,6 +60,7 @@ export default function DriverDashboard() {
     setBusy(true);
     try {
       correlationRef.current = crypto.randomUUID();
+      pushCorrelationId(correlationRef.current);
       await putAvailability({
         driverId,
         token,

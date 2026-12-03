@@ -22,6 +22,7 @@ import {
   type ServiceType,
 } from '@/api/rides';
 import { useSession } from '@/session/useSession';
+import { useRecentCorrelationIds } from '@/hooks/useRecentCorrelationIds';
 
 const CENTRO: GeoPoint = { latitude: 4.6097, longitude: -74.0817 };
 const CHAPINERO: GeoPoint = { latitude: 4.65, longitude: -74.08 };
@@ -31,6 +32,7 @@ const SERVICE_TYPES: ServiceType[] = ['standard', 'premium', 'xl'];
 export default function RiderDashboard() {
   const { session } = useSession();
   const navigate = useNavigate();
+  const { push: pushCorrelationId } = useRecentCorrelationIds();
 
   const [pickup, setPickup] = useState<GeoPoint>(CENTRO);
   const [destination, setDestination] = useState<GeoPoint>(CHAPINERO);
@@ -57,6 +59,7 @@ export default function RiderDashboard() {
         correlationId: cid,
       });
       setCorrelationId(cid);
+      pushCorrelationId(cid);
       setRide(next);
     } catch (error) {
       if (error instanceof ApiError && error.status === 422) {

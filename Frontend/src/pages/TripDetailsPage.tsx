@@ -10,6 +10,7 @@ import { PaymentCard } from '@/components/PaymentCard';
 import { RatingCard } from '@/components/RatingCard';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useSession } from '@/session/useSession';
+import { useRecentCorrelationIds } from '@/hooks/useRecentCorrelationIds';
 import { useLatestLocationPolling, useTripPolling } from '@/hooks/useTripPolling';
 import { completeTrip, confirmPickup, sendTripLocation, type Trip } from '@/api/trips';
 import { getPaymentForTrip } from '@/api/payments';
@@ -35,6 +36,7 @@ export default function TripDetailsPage() {
   const navigate = useNavigate();
   const { session } = useSession();
   const queryClient = useQueryClient();
+  const { push: pushCorrelationId } = useRecentCorrelationIds();
 
   const [correlationId, setCorrelationId] = useState<string | null>(() => params.get('cid'));
   const [busy, setBusy] = useState<DriverStep | null>(null);
@@ -46,14 +48,18 @@ export default function TripDetailsPage() {
   useEffect(() => {
     if (bootstrapped.current) return;
     bootstrapped.current = true;
-    if (!params.get('cid')) {
+    const existing = params.get('cid');
+    if (!existing) {
       const fresh = crypto.randomUUID();
       setCorrelationId(fresh);
+      pushCorrelationId(fresh);
       const next = new URLSearchParams(params);
       next.set('cid', fresh);
       setParams(next, { replace: true });
+    } else {
+      pushCorrelationId(existing);
     }
-  }, [params, setParams]);
+  }, [params, setParams, pushCorrelationId]);
 
   const tripQuery = useTripPolling({
     tripId: tripIdSafe,
