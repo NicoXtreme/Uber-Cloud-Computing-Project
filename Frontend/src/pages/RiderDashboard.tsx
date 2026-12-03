@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,8 @@ import { SessionHeader } from '@/components/SessionHeader';
 import { CoordInput } from '@/components/CoordInput';
 import { QuoteCard } from '@/components/QuoteCard';
 import { RideStatusCard } from '@/components/RideStatusCard';
+import { RideMap, type MapRoute } from '@/components/RideMap';
+import { RidePresetPicker } from '@/components/RidePresetPicker';
 import { ApiError } from '@/api/client';
 import {
   confirmRideRequest,
@@ -23,19 +25,19 @@ import {
 } from '@/api/rides';
 import { useSession } from '@/session/useSession';
 import { useRecentCorrelationIds } from '@/hooks/useRecentCorrelationIds';
-
-const CENTRO: GeoPoint = { latitude: 4.6097, longitude: -74.0817 };
-const CHAPINERO: GeoPoint = { latitude: 4.65, longitude: -74.08 };
+import { RIDE_PRESETS, presetFor, type RidePreset } from '@/lib/presets';
 
 const SERVICE_TYPES: ServiceType[] = ['standard', 'premium', 'xl'];
+
+const DEFAULT_PRESET = RIDE_PRESETS[0];
 
 export default function RiderDashboard() {
   const { session } = useSession();
   const navigate = useNavigate();
   const { push: pushCorrelationId } = useRecentCorrelationIds();
 
-  const [pickup, setPickup] = useState<GeoPoint>(CENTRO);
-  const [destination, setDestination] = useState<GeoPoint>(CHAPINERO);
+  const [pickup, setPickup] = useState<GeoPoint>(DEFAULT_PRESET.pickup);
+  const [destination, setDestination] = useState<GeoPoint>(DEFAULT_PRESET.destination);
   const [serviceType, setServiceType] = useState<ServiceType>('standard');
 
   const [correlationId, setCorrelationId] = useState<string | null>(null);
@@ -46,6 +48,14 @@ export default function RiderDashboard() {
   const [fieldErrors, setFieldErrors] = useState<string[]>([]);
 
   const token = session?.accessToken ?? '';
+
+  const selectedPreset = useMemo(() => presetFor(pickup, destination) ?? null, [pickup, destination]);
+
+  const onPresetPick = useCallback((preset: RidePreset) => {
+    setPickup(preset.pickup);
+    setDestination(preset.destination);
+    setFieldErrors([]);
+  }, []);
 
   async function onGetQuote() {
     if (!token || quoting) return;
@@ -123,20 +133,20 @@ export default function RiderDashboard() {
     setRedirected(false);
   }, []);
 
-  function swapToCentroChapinero() {
-    setPickup(CENTRO);
-    setDestination(CHAPINERO);
-  }
-
-  function swapToChapineroCentro() {
-    setPickup(CHAPINERO);
-    setDestination(CENTRO);
-  }
-
   const canGetQuote = !quoting && !ride;
   const canConfirm = ride?.status === 'pending_confirmation' && ride.quote != null;
   const inProgress =
     ride != null && (ride.status === 'searching' || ride.status === 'matched' || ride.status === 'accepted');
+
+  const activeRoute: MapRoute | null = ride
+    ? {
+        id: ride.id,
+        label: selectedPreset?.name ?? 'Tu viaje',
+        pickup,
+        destination,
+        kind: 'active',
+      }
+    : null;
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -145,7 +155,9 @@ export default function RiderDashboard() {
         <Card>
           <CardHeader>
             <CardTitle>Pedir un viaje</CardTitle>
-            <CardDescription>Coordenadas dentro del geofence de Bogotá.</CardDescription>
+            <CardDescription>
+              Elige una ruta sugerida o ajusta las coordenadas a mano.
+            </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <CoordInput label="Recogida" value={pickup} onChange={setPickup} disabled={!!ride} />
@@ -155,27 +167,6 @@ export default function RiderDashboard() {
               onChange={setDestination}
               disabled={!!ride}
             />
-
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={swapToCentroChapinero}
-                disabled={!!ride}
-              >
-                Centro → Chapinero
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={swapToChapineroCentro}
-                disabled={!!ride}
-              >
-                Chapinero → Centro
-              </Button>
-            </div>
 
             <fieldset className="flex flex-col gap-2" disabled={!!ride}>
               <legend className="text-sm font-medium">Tipo de servicio</legend>
@@ -201,6 +192,7 @@ export default function RiderDashboard() {
                 ))}
               </ul>
             )}
+
             <Button onClick={onGetQuote} disabled={!canGetQuote}>
               {quoting ? 'Cotizando…' : 'Obtener cotización'}
             </Button>
@@ -208,27 +200,55 @@ export default function RiderDashboard() {
         </Card>
 
         <div className="flex flex-col gap-4">
-          {ride?.quote && ride.status === 'pending_confirmation' && (
-            <QuoteCard quote={ride.quote} onConfirm={onConfirm} confirming={confirming || !canConfirm} />
-          )}
-          {ride && inProgress && token && (
-            <RideStatusCard
-              rideId={ride.id}
-              token={token}
-              initial={ride}
-              onMatched={onMatched}
-              onCancelled={onCancelled}
+          {!ride && (
+            <RidePresetPicker
+              selectedPresetId={selectedPreset?.id ?? null}
+              onSelect={onPresetPick}
             />
           )}
-          {!ride && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Sin viaje activo</CardTitle>
-                <CardDescription>
-                  Cuando pidas una cotización verás la tarifa y el ETA aquí.
-                </CardDescription>
-              </CardHeader>
-            </Card>
+          {ride?.quote && ride.status === 'pending_confirmation' && (
+            <>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Tu ruta</CardTitle>
+                  <CardDescription>
+                    {selectedPreset?.name ?? 'Ruta personalizada'}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <RideMap
+                    routes={activeRoute ? [activeRoute] : []}
+                    className="h-56 overflow-hidden rounded-lg border border-border"
+                  />
+                </CardContent>
+              </Card>
+              <QuoteCard quote={ride.quote} onConfirm={onConfirm} confirming={confirming || !canConfirm} />
+            </>
+          )}
+          {ride && inProgress && token && (
+            <>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Tu ruta</CardTitle>
+                  <CardDescription>
+                    {selectedPreset?.name ?? 'Ruta personalizada'}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <RideMap
+                    routes={activeRoute ? [activeRoute] : []}
+                    className="h-56 overflow-hidden rounded-lg border border-border"
+                  />
+                </CardContent>
+              </Card>
+              <RideStatusCard
+                rideId={ride.id}
+                token={token}
+                initial={ride}
+                onMatched={onMatched}
+                onCancelled={onCancelled}
+              />
+            </>
           )}
         </div>
       </main>

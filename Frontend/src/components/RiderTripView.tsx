@@ -6,7 +6,9 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { RideMap, type MapRoute } from '@/components/RideMap';
 import type { Trip, TripLocationSample } from '@/api/trips';
+import type { GeoPoint } from '@/api/rides';
 
 type RiderTripViewProps = {
   trip: Trip;
@@ -36,28 +38,51 @@ function useAgo(timestamp: string | null): string {
   return label;
 }
 
+const BOGOTA_FALLBACK: GeoPoint = { latitude: 4.6097, longitude: -74.0817 };
+
+function hasRealCoord(point?: GeoPoint | null): point is GeoPoint {
+  return !!point && (point.latitude !== 0 || point.longitude !== 0);
+}
+
 export function RiderTripView({ trip, latestLocation }: RiderTripViewProps) {
   const ago = useAgo(latestLocation?.recordedAt ?? null);
+  const pickup = hasRealCoord(trip.pickup) ? trip.pickup : BOGOTA_FALLBACK;
+  const destination = hasRealCoord(trip.destination) ? trip.destination : null;
+
+  const route: MapRoute = {
+    id: trip.id,
+    label: 'Tu viaje',
+    pickup,
+    destination: destination ?? pickup,
+    kind: 'active',
+  };
+  const driverPing = latestLocation ? { position: latestLocation.position, label: 'Conductor' } : null;
+
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Última ubicación</CardTitle>
+        <CardTitle>Mapa del viaje</CardTitle>
         <CardDescription>
-          Recogida → Destino
+          Recogida y destino; el ping azul es la última ubicación del conductor.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3 text-sm">
+        <RideMap
+          routes={[route]}
+          driver={driverPing}
+          className="h-64 overflow-hidden rounded-lg border border-border"
+        />
         <div className="grid grid-cols-2 gap-2">
           <span className="text-muted-foreground">Recogida</span>
           <span className="text-right font-mono">
-            {trip.pickup
+            {hasRealCoord(trip.pickup)
               ? `${formatCoord(trip.pickup.latitude)}, ${formatCoord(trip.pickup.longitude)}`
               : '—'}
           </span>
           <span className="text-muted-foreground">Destino</span>
           <span className="text-right font-mono">
-            {trip.destination && (trip.destination.latitude !== 0 || trip.destination.longitude !== 0)
-              ? `${formatCoord(trip.destination.latitude)}, ${formatCoord(trip.destination.longitude)}`
+            {destination
+              ? `${formatCoord(destination.latitude)}, ${formatCoord(destination.longitude)}`
               : '—'}
           </span>
         </div>
