@@ -11,6 +11,12 @@
     "Helvetica Neue", Arial, "Noto Sans", sans-serif;
 }
 
+/* Dark-mode tint for Leaflet tiles so free OSM standard tiles blend into the UI.
+   Scoped to tile <img>s so markers/polylines/popups keep their real colors. */
+.dark .ride-map-tiles .leaflet-tile {
+  filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.95) saturate(0.6);
+}
+
 :root {
   color-scheme: light dark;
   --background: oklch(1 0 0);
