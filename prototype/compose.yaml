@@ -148,6 +148,13 @@ services:
       HOST: "0.0.0.0"
       SVC_03_PORT: "3003"
       HEALTH_PORT: "3003"
+      SVC_03_REDIS_HOST: redis
+      SVC_03_REDIS_PORT: "6379"
+      LOCAL_REDIS_PASSWORD: ${LOCAL_REDIS_PASSWORD:-local-redis-only}
+      SQS_ENDPOINT: http://elasticmq:9324/
+      SVC_01_URL: http://svc-01:3001
+      SVC_01_JWT_SECRET: ${SVC_01_JWT_SECRET:-}
+      SVC_01_JWT_ISSUER: ${SVC_01_JWT_ISSUER:-svc-01}
 
   svc-04:
     <<: *full-runtime
