@@ -14,7 +14,25 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiFetch<T>(path: string, options: FetchOptions = {}): Promise<T> {
+export type AuthHooks = {
+  getAccessToken: () => string | null;
+  refreshAccessToken: () => Promise<string | null>;
+  onAuthFailure: () => void;
+};
+
+const AUTH_EXEMPT_PATHS = [
+  '/api/svc-01/v1/auth/login',
+  '/api/svc-01/v1/auth/refresh',
+  '/api/svc-01/v1/auth/register',
+];
+
+let registeredAuthHooks: AuthHooks | null = null;
+
+export function registerAuthHooks(hooks: AuthHooks | null): void {
+  registeredAuthHooks = hooks;
+}
+
+async function executeFetch<T>(path: string, options: FetchOptions = {}): Promise<T> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (options.token) headers.Authorization = `Bearer ${options.token}`;
   if (options.correlationId) headers['X-Correlation-ID'] = options.correlationId;
@@ -35,11 +53,27 @@ export async function apiFetch<T>(path: string, options: FetchOptions = {}): Pro
   return (await response.json()) as T;
 }
 
-export type AuthHooks = {
-  getAccessToken: () => string | null;
-  refreshAccessToken: () => Promise<string | null>;
-  onAuthFailure: () => void;
-};
+export async function apiFetch<T>(path: string, options: FetchOptions = {}): Promise<T> {
+  try {
+    return await executeFetch<T>(path, options);
+  } catch (error) {
+    if (
+      !(error instanceof ApiError) ||
+      error.status !== 401 ||
+      !options.token ||
+      !registeredAuthHooks ||
+      AUTH_EXEMPT_PATHS.some((prefix) => path.startsWith(prefix))
+    ) {
+      throw error;
+    }
+    const nextToken = await registeredAuthHooks.refreshAccessToken().catch(() => null);
+    if (!nextToken) {
+      registeredAuthHooks.onAuthFailure();
+      throw error;
+    }
+    return executeFetch<T>(path, { ...options, token: nextToken });
+  }
+}
 
 export async function authFetch<T>(
   path: string,
@@ -48,7 +82,7 @@ export async function authFetch<T>(
 ): Promise<T> {
   const token = options.token ?? auth.getAccessToken() ?? undefined;
   try {
-    return await apiFetch<T>(path, { ...options, token });
+    return await executeFetch<T>(path, { ...options, token });
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401) throw error;
     const nextToken = await auth.refreshAccessToken().catch(() => null);
@@ -56,6 +90,6 @@ export async function authFetch<T>(
       auth.onAuthFailure();
       throw error;
     }
-    return apiFetch<T>(path, { ...options, token: nextToken });
+    return executeFetch<T>(path, { ...options, token: nextToken });
   }
 }

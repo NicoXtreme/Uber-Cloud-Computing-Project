@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import { ApiError } from '@/api/client';
+import { ApiError, registerAuthHooks } from '@/api/client';
 import { getUser, login as loginRequest, refreshTokens } from '@/api/auth';
 import { decodeJwtPayload } from '@/session/jwt';
 import {
@@ -67,7 +67,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       } catch (error) {
         if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
           persist(null);
-          toast.error('Tu sesión expiró. Vuelve a iniciar sesión.');
+          toast.error('Tu sesión expiró. Vuelve a iniciar sesión.', { id: 'session-expired' });
         }
         return null;
       } finally {
@@ -98,6 +98,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [persist]);
 
   useEffect(() => {
+    registerAuthHooks({
+      getAccessToken: () => getStoredSession()?.accessToken ?? null,
+      refreshAccessToken: async () => (await refresh())?.accessToken ?? null,
+      onAuthFailure: () => {
+        // why: refresh() already clears & toasts on 401/403; only clear if token is expired.
+        const current = getStoredSession();
+        if (current && current.expiresAt <= Date.now()) {
+          persist(null);
+          toast.error('Tu sesión expiró. Vuelve a iniciar sesión.', { id: 'session-expired' });
+        }
+      },
+    });
+    return () => registerAuthHooks(null);
+  }, [refresh, persist]);
+
+  useEffect(() => {
     let cancelled = false;
     (async () => {
       const stored = getStoredSession();
@@ -109,7 +125,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         const next = await refresh();
         if (cancelled) return;
         if (!next) {
-          persist(null);
+          if (stored.expiresAt <= Date.now()) persist(null);
+          else setSession(stored);
           setBooting(false);
           return;
         }
