@@ -79,6 +79,27 @@ UI must be able to drive the same flow by clicking.
 
 ---
 
+## Demo credentials
+
+Both accounts are seeded by `scripts/seed-demo-users.sh` (idempotent,
+safe to re-run). OTP is always `000000` in the demo.
+
+| Role   | Email                       | Password         |
+|--------|-----------------------------|------------------|
+| Rider  | `pasajero@pasajero.com`     | `pasajero123*`   |
+| Driver | `conductor@conductor.com`   | `conductor123*`  |
+
+Run from the repo root (backend must be up):
+
+```bash
+bash Frontend/scripts/seed-demo-users.sh
+```
+
+The script registers the rider via `svc-01` and seeds the approved
+driver directly into Postgres through `prototype/tools/demo/seed-accounts.mjs`.
+
+---
+
 ## Usage walkthrough
 
 The UI is a 2-tab demo: open one browser profile per role so you can
