@@ -20,8 +20,10 @@ ENV NODE_ENV=production
 COPY --from=production-dependencies /app/node_modules ./node_modules
 COPY --from=production-dependencies /app/apps/svc-05-pricing-and-geospatial ./apps/svc-05-pricing-and-geospatial
 COPY --from=build /app/apps/svc-05-pricing-and-geospatial/dist ./apps/svc-05-pricing-and-geospatial/dist
+COPY apps/svc-05-pricing-and-geospatial/scripts ./apps/svc-05-pricing-and-geospatial/scripts
+COPY apps/svc-05-pricing-and-geospatial/migrations ./apps/svc-05-pricing-and-geospatial/migrations
 
 USER node
 HEALTHCHECK --interval=10s --timeout=2s --start-period=5s --retries=3 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:' + (process.env.SVC_05_PORT ?? 3005) + '/health/live').then(response => { if (!response.ok) process.exitCode = 1; }).catch(() => { process.exitCode = 1; })"]
-CMD ["node", "apps/svc-05-pricing-and-geospatial/dist/server.js"]
+CMD ["sh", "-c", "node apps/svc-05-pricing-and-geospatial/scripts/migrate.mjs && exec node apps/svc-05-pricing-and-geospatial/dist/server.js"]

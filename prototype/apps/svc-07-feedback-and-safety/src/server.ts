@@ -3,6 +3,7 @@ import { createTripCompletedHandler } from './application/trip-completed-handler
 import { createRatingDocumentClient } from './infrastructure/dynamodb.js';
 import { DynamoDbCaseRepository } from './infrastructure/dynamodb-case-repository.js';
 import { DynamoDbTripRatingRepository } from './infrastructure/dynamodb-trip-rating-repository.js';
+import { createSharedJwtVerifier } from './infrastructure/jwt-verifier.js';
 import { createTripLookup } from './infrastructure/trip-http-client.js';
 import { InMemoryCompletedTripStore } from './domain/completed-trip-store.js';
 
@@ -11,11 +12,19 @@ const port = Number(process.env.SVC_07_PORT ?? 3007);
 
 const documentClient = createRatingDocumentClient();
 const completedStore = new InMemoryCompletedTripStore();
+if (!process.env.SVC_01_JWT_SECRET && process.env.NODE_ENV === 'production') {
+  throw new Error('SVC_01_JWT_SECRET is required in production for authenticated routes.');
+}
+const verifyBearerToken = process.env.SVC_01_JWT_SECRET ? createSharedJwtVerifier() : undefined;
+if (!verifyBearerToken) {
+  console.warn('SVC-07 starting without JWT verification; authenticated routes will accept unverified requests.');
+}
 
 const app = createApp({
   ratings: new DynamoDbTripRatingRepository(documentClient),
   cases: new DynamoDbCaseRepository(documentClient),
   getTrip: createTripLookup(),
+  verifyBearerToken,
 });
 
 const server = app.listen(port, host, () => {
@@ -26,8 +35,7 @@ let stopConsumer: () => Promise<void> = async () => undefined;
 if (process.env.SQS_ENDPOINT) {
   void (async () => {
     try {
-      // @ts-expect-error JS modules outside TS project
-      const { createLocalSqs } = await import('../../../infra/local/elasticmq/routing.mjs');
+      const { createLocalSqs } = await import('./infrastructure/local-events.js');
       // @ts-expect-error JS modules outside TS project
       const consumer = await import('../scripts/trip-completed-consumer.mjs');
       const sqs = createLocalSqs(process.env.SQS_ENDPOINT);

@@ -20,8 +20,10 @@ ENV NODE_ENV=production
 COPY --from=production-dependencies /app/node_modules ./node_modules
 COPY --from=production-dependencies /app/apps/svc-01-account-and-driver ./apps/svc-01-account-and-driver
 COPY --from=build /app/apps/svc-01-account-and-driver/dist ./apps/svc-01-account-and-driver/dist
+COPY apps/svc-01-account-and-driver/scripts ./apps/svc-01-account-and-driver/scripts
+COPY apps/svc-01-account-and-driver/migrations ./apps/svc-01-account-and-driver/migrations
 
 USER node
 HEALTHCHECK --interval=10s --timeout=2s --start-period=5s --retries=3 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:' + (process.env.SVC_01_PORT ?? 3001) + '/health/live').then(response => { if (!response.ok) process.exitCode = 1; }).catch(() => { process.exitCode = 1; })"]
-CMD ["node", "apps/svc-01-account-and-driver/dist/server.js"]
+CMD ["sh", "-c", "node apps/svc-01-account-and-driver/scripts/migrate.mjs && exec node apps/svc-01-account-and-driver/dist/server.js"]

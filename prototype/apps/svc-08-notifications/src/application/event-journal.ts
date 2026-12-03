@@ -26,10 +26,15 @@ export class InMemoryEventJournal {
     return journaled;
   }
 
-  list(filter?: { type?: string; correlationId?: string }): JournaledEvent[] {
+  list(filter?: { type?: string; correlationId?: string | readonly string[] }): JournaledEvent[] {
+    const allowedCids = filter?.correlationId == null
+      ? null
+      : typeof filter.correlationId === 'string'
+        ? new Set([filter.correlationId])
+        : new Set(filter.correlationId);
     return this.events.filter((entry) => {
       if (filter?.type && entry.type !== filter.type) return false;
-      if (filter?.correlationId && entry.correlationId !== filter.correlationId) return false;
+      if (allowedCids && !allowedCids.has(entry.correlationId)) return false;
       return true;
     });
   }

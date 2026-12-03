@@ -1,19 +1,29 @@
 import { readFile } from 'node:fs/promises';
 import { URL } from 'node:url';
-import { validatePayload } from '../../../packages/contracts/scripts/openapi.mjs';
 
-const schema = JSON.parse(await readFile(
-  new URL('../../../packages/contracts/events/v1.schema.json', import.meta.url),
-  'utf8',
-));
+let validatePayload = null;
+let schema = null;
+try {
+  ({ validatePayload } = await import('../../../packages/contracts/scripts/openapi.mjs'));
+  schema = JSON.parse(await readFile(
+    new URL('../../../packages/contracts/events/v1.schema.json', import.meta.url),
+    'utf8',
+  ));
+} catch (error) {
+  if (error?.code !== 'ERR_MODULE_NOT_FOUND' && error?.code !== 'ENOENT' && error?.code !== 'MODULE_NOT_FOUND') throw error;
+  console.warn('[svc-04 matched-trip-consumer] schema validation disabled; falling back to shape check', { code: error.code });
+}
 
 export function matchedTripId(requestId) {
   return `trip_${requestId}`;
 }
 
 export async function applyRideMatched(repository, event) {
-  if (event?.type !== 'RideMatched' || event.source !== 'svc-03' ||
-      !validatePayload(schema, event).valid) return 'invalid';
+  if (event?.type !== 'RideMatched' || event.source !== 'svc-03') return 'invalid';
+  if (validatePayload && schema && !validatePayload(schema, event).valid) return 'invalid';
+  if (typeof event?.data?.requestId !== 'string' ||
+      typeof event?.data?.riderId !== 'string' ||
+      typeof event?.data?.driverId !== 'string') return 'invalid';
 
   const { requestId, riderId, driverId } = event.data;
   const tripId = typeof event.data.tripId === 'string'

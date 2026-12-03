@@ -17,19 +17,33 @@ void (async () => {
   const { app, close } = await loadApp();
   let stopPolling = () => undefined;
   if (process.env.SQS_ENDPOINT) {
-    // @ts-expect-error JS modules outside TS project
-    const { createLocalSqs } = await import('../../../infra/local/elasticmq/routing.mjs');
+    const { createLocalSqs } = await import('./infrastructure/local-events.js');
     // @ts-expect-error JS modules outside TS project
     const { pollMatchingOutcomes } = await import('../scripts/matching-consumer.mjs');
+    // @ts-expect-error JS modules outside TS project
+    const { publishPendingRideEvents } = await import('../scripts/ride-event-outbox.mjs');
     const { createRideRequestDocumentClient } = await import('./infrastructure/dynamodb.js');
     const { DynamoDbRideRequestRepository } = await import('./infrastructure/dynamodb-ride-request-repository.js');
     const sqs = createLocalSqs(process.env.SQS_ENDPOINT);
     const client = createRideRequestDocumentClient();
     const repository = new DynamoDbRideRequestRepository(client);
     let active = true;
+    let pollingInFlight = false;
+    let publishingInFlight = false;
     const timer = setInterval(() => {
       if (!active) return;
-      void pollMatchingOutcomes(sqs, repository).catch(() => undefined);
+      if (!pollingInFlight) {
+        pollingInFlight = true;
+        void pollMatchingOutcomes(sqs, repository)
+          .catch((error: unknown) => { console.warn('SVC-02 pollMatchingOutcomes failed', error); })
+          .finally(() => { pollingInFlight = false; });
+      }
+      if (!publishingInFlight) {
+        publishingInFlight = true;
+        void publishPendingRideEvents(client, sqs)
+          .catch((error: unknown) => { console.warn('SVC-02 publishPendingRideEvents failed', error); })
+          .finally(() => { publishingInFlight = false; });
+      }
     }, 1000);
     timer.unref?.();
     stopPolling = () => { active = false; clearInterval(timer); client.destroy(); };

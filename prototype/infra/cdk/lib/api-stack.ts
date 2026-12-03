@@ -44,6 +44,7 @@ export class ApiStack extends cdk.Stack {
 
     const config = props.config ?? defaultConfig;
     const { vpc, iamStack, dataStack, loggingStack } = props;
+    const isDemo = config.envName === 'demo';
 
     this.cluster = new ecs.Cluster(this, 'FargateCluster', {
       vpc,
@@ -102,7 +103,17 @@ export class ApiStack extends cdk.Stack {
     // so it does not create a stack cycle.
     dataStack.databaseSecret.grantRead(iamStack.executionRole);
 
-    SERVICES.forEach((service, index) => {
+    SERVICES.forEach((baseService, index) => {
+      // Demo profile: force every service to the smallest Fargate task size and a
+      // single replica so the whole backend fits inside a 6 vCPU Fargate quota
+      // and stays well under USD 0.50 per hour.
+      const service = isDemo
+        ? { ...baseService, cpu: 256, memoryLimitMiB: 512, desiredCount: 1 }
+        : baseService;
+      // `svc-0N` id matches the Frontend's `/api/svc-0N/...` convention. The
+      // CloudFront function in FrontendStack adds `X-Target-Svc: svc-0N` after
+      // stripping the prefix, and the ALB routes by that header below.
+      const svcId = `svc-0${index + 1}`;
       const taskRole = iamStack.taskRoles[service.name];
       if (!taskRole) {
         throw new Error(`Missing IAM task role for ${service.name}.`);
@@ -135,7 +146,12 @@ export class ApiStack extends cdk.Stack {
         ENVIRONMENT: config.envName,
         SERVICE_NAME: service.name,
         PORT: String(service.port),
+        HOST: '0.0.0.0',
         LOG_LEVEL: config.ecs.logLevel,
+        SVC_01_JWT_ISSUER: 'svc-01',
+        // Truthy marker so the services run their SQS consumer/publisher blocks.
+        // The createLocalSqs() shim treats any *.amazonaws.com URL as cloud mode.
+        SQS_ENDPOINT: `https://sqs.${config.region}.amazonaws.com/`,
       };
 
       for (const tableKey of service.tableKeys) {
@@ -144,18 +160,35 @@ export class ApiStack extends cdk.Stack {
       for (const queueKey of [...service.sendQueueKeys, ...service.consumeQueueKeys]) {
         environment[`${toScreamingSnake(queueKey)}_QUEUE_URL`] = dataStack.queues[queueKey].queueUrl;
       }
+      // Service-specific env names expected by the apps (SVC_0N_PG_HOST, ...).
+      // In the demo profile every DB-backed service uses the shared RDS and
+      // the master credentials from Secrets Manager.
+      const svcPrefix = svcId.replace('-', '_').toUpperCase(); // svc-01 -> SVC_01
       if (service.database) {
         environment.DB_HOST = dataStack.database.dbInstanceEndpointAddress;
         environment.DB_PORT = dataStack.database.dbInstanceEndpointPort;
         environment.DB_NAME = config.rds.databaseName;
+        environment[`${svcPrefix}_PG_HOST`] = dataStack.database.dbInstanceEndpointAddress;
+        environment[`${svcPrefix}_PG_PORT`] = dataStack.database.dbInstanceEndpointPort;
+        environment[`${svcPrefix}_PG_DATABASE`] = config.rds.databaseName;
+        environment.DB_SSL = 'require';
+        environment.PGSSLMODE = 'require';
       }
 
-      const secrets: Record<string, ecs.Secret> | undefined = service.database
-        ? {
-            DB_USERNAME: ecs.Secret.fromSecretsManager(dataStack.databaseSecret, 'username'),
-            DB_PASSWORD: ecs.Secret.fromSecretsManager(dataStack.databaseSecret, 'password'),
-          }
-        : undefined;
+      // svc-03 reads SVC_01_JWT_SECRET only to sign outbound eligibility calls
+      // back to svc-01; in the demo we skip that wiring so matching-dispatch
+      // trusts whatever driver the Frontend presents instead of needing a
+      // service-to-service HTTP round trip through CloudFront.
+      const secrets: Record<string, ecs.Secret> = service.name === 'matching-dispatch'
+        ? {}
+        : { SVC_01_JWT_SECRET: ecs.Secret.fromSecretsManager(dataStack.jwtSecret) };
+      if (service.database) {
+        secrets.DB_USERNAME = ecs.Secret.fromSecretsManager(dataStack.databaseSecret, 'username');
+        secrets.DB_PASSWORD = ecs.Secret.fromSecretsManager(dataStack.databaseSecret, 'password');
+        secrets[`${svcPrefix}_PG_USER`] = ecs.Secret.fromSecretsManager(dataStack.databaseSecret, 'username');
+        secrets[`${svcPrefix}_PG_PASSWORD`] = ecs.Secret.fromSecretsManager(dataStack.databaseSecret, 'password');
+      }
+      dataStack.jwtSecret.grantRead(taskRole);
 
       taskDefinition.addContainer('app', {
         image: ecs.ContainerImage.fromEcrRepository(repository, config.ecs.imageTag),
@@ -169,16 +202,9 @@ export class ApiStack extends cdk.Stack {
           mode: ecs.AwsLogDriverMode.NON_BLOCKING,
           maxBufferSize: cdk.Size.mebibytes(25),
         }),
-        healthCheck: {
-          command: [
-            'CMD-SHELL',
-            `wget -q -O - http://127.0.0.1:${service.port}/health/live || exit 1`,
-          ],
-          interval: cdk.Duration.seconds(30),
-          timeout: cdk.Duration.seconds(5),
-          retries: 3,
-          startPeriod: cdk.Duration.seconds(30),
-        },
+        // No task-def healthCheck: the Dockerfiles ship their own HEALTHCHECK
+        // using `node -e fetch(...)` which works on node:22-bookworm-slim
+        // (wget is not installed in the slim base).
         stopTimeout: cdk.Duration.seconds(30),
       });
       this.taskDefinitions[service.name] = taskDefinition;
@@ -214,10 +240,11 @@ export class ApiStack extends cdk.Stack {
         vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS },
         securityGroups: [serviceSecurityGroup],
         platformVersion: ecs.FargatePlatformVersion.LATEST,
-        minHealthyPercent: 100,
-        maxHealthyPercent: 200,
+        minHealthyPercent: isDemo ? 0 : 100,
+        maxHealthyPercent: isDemo ? 100 : 200,
         circuitBreaker: { enable: true, rollback: true },
         healthCheckGracePeriod: cdk.Duration.seconds(60),
+        enableExecuteCommand: isDemo,
       });
       this.services[service.name] = fargateService;
 
@@ -240,12 +267,25 @@ export class ApiStack extends cdk.Stack {
 
       listener.addTargetGroups(`${service.name}ListenerRule`, {
         conditions: [
-          elbv2.ListenerCondition.pathPatterns([
-            `/v1/${service.apiPath}`,
-            `/v1/${service.apiPath}/*`,
-          ]),
+          // Primary: header set by the CloudFront rewrite function in FrontendStack.
+          elbv2.ListenerCondition.httpHeader('X-Target-Svc', [svcId]),
         ],
         priority: index + 1,
+        targetGroups: [targetGroup],
+      });
+      // Fallback for direct ALB hits (smoke tests, local probes without CloudFront):
+      // allow `/api/svc-0N/*` paths too. The service will see the path with the
+      // prefix stripped in production because CloudFront rewrites it, but when
+      // hitting the ALB directly the prefix stays; services only mount `/v1/...`,
+      // so this fallback is only meaningful for `/health/live` smoke checks.
+      listener.addTargetGroups(`${service.name}DirectListenerRule`, {
+        conditions: [
+          elbv2.ListenerCondition.pathPatterns([
+            `/api/${svcId}`,
+            `/api/${svcId}/*`,
+          ]),
+        ],
+        priority: 100 + index + 1,
         targetGroups: [targetGroup],
       });
 

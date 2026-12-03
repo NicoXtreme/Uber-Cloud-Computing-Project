@@ -12,8 +12,7 @@ const stopConsumers: Array<() => Promise<void>> = [];
 if (process.env.SQS_ENDPOINT) {
   void (async () => {
     try {
-      // @ts-expect-error JS modules outside TS project
-      const { createLocalSqs } = await import('../../../infra/local/elasticmq/routing.mjs');
+      const { createLocalSqs } = await import('./infrastructure/local-events.js');
       const sqs = createLocalSqs(process.env.SQS_ENDPOINT);
 
       // @ts-expect-error JS modules outside TS project
@@ -26,8 +25,7 @@ if (process.env.SQS_ENDPOINT) {
 
   void (async () => {
     try {
-      // @ts-expect-error JS modules outside TS project
-      const { createLocalSqs } = await import('../../../infra/local/elasticmq/routing.mjs');
+      const { createLocalSqs } = await import('./infrastructure/local-events.js');
       const { createNotificationDocumentClient } = await import('./infrastructure/dynamodb.js');
       const { DynamoDbMessageLogRepository } = await import('./infrastructure/message-log-repository.js');
       const { DynamoDbNotificationPreferencesRepository } = await import('./infrastructure/notification-preferences-repository.js');

@@ -5,6 +5,7 @@ import { PostgresChargeStore } from './infrastructure/postgres-charge-store.js';
 import { PostgresPaymentOrderRepository } from './infrastructure/postgres-payment-order-repository.js';
 import { PostgresPaymentEventRepository } from './infrastructure/postgres-payment-event-repository.js';
 import { SimulatedPaymentProvider } from './infrastructure/simulated-payment-provider.js';
+import { createSharedJwtVerifier } from './infrastructure/jwt-verifier.js';
 import { createLocalSqs, publishLocalEvent } from './infrastructure/local-events.js';
 
 const host = process.env.HOST ?? '127.0.0.1';
@@ -27,9 +28,18 @@ const pool = createPaymentPool();
 const chargeStore = new PostgresChargeStore(pool);
 const provider = new SimulatedPaymentProvider();
 
+if (!process.env.SVC_01_JWT_SECRET && process.env.NODE_ENV === 'production') {
+  throw new Error('SVC_01_JWT_SECRET is required in production for authenticated routes.');
+}
+const verifyBearerToken = process.env.SVC_01_JWT_SECRET ? createSharedJwtVerifier() : undefined;
+if (!verifyBearerToken) {
+  console.warn('SVC-06 starting without JWT verification; authenticated routes will accept unverified requests.');
+}
+
 const app = createApp({
   orders: new PostgresPaymentOrderRepository(pool),
   events: new PostgresPaymentEventRepository(pool),
+  verifyBearerToken,
   checkReadiness: async () => {
     const { rows } = await pool.query<{ ready: boolean }>(
       `SELECT EXISTS (SELECT FROM pg_tables WHERE schemaname = current_schema() AND tablename = 'payment_orders') AS ready`,

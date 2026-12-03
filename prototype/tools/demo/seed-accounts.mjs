@@ -25,6 +25,7 @@ function poolFromEnv(env = process.env) {
     user: env.SVC_01_PG_USER ?? 'svc_01',
     database: env.SVC_01_PG_DATABASE ?? 'svc_01',
     password: env.SVC_01_PG_PASSWORD ?? env.LOCAL_SVC_01_PASSWORD ?? 'local-svc01-only',
+    ssl: env.PGSSLMODE || env.DB_SSL ? { rejectUnauthorized: false } : undefined,
   });
 }
 
@@ -43,9 +44,11 @@ export async function seedApprovedDriver({ email, displayName, password, plate, 
         [email, displayName, passwordHash],
       );
       const userId = user.rows[0].id;
+      // Force drivers.id = users.id so JWT `sub` (userId) matches both
+      // svc-01 eligibility lookup (by drivers.id) and svc-04 trip ownership (by driverId).
       const driver = await client.query(
-        `INSERT INTO drivers (user_id, status)
-           VALUES ($1, 'approved')
+        `INSERT INTO drivers (id, user_id, status)
+           VALUES ($1, $1, 'approved')
            ON CONFLICT (user_id) DO UPDATE SET status = 'approved', updated_at = now()
            RETURNING id`,
         [userId],
@@ -54,7 +57,7 @@ export async function seedApprovedDriver({ email, displayName, password, plate, 
       await client.query(
         `INSERT INTO vehicles (driver_id, plate, make, model, year)
            VALUES ($1, $2, $3, $4, $5)
-           ON CONFLICT (plate) DO UPDATE SET make = $3, model = $4, year = $5, updated_at = now()`,
+           ON CONFLICT (plate) DO UPDATE SET driver_id = $1, make = $3, model = $4, year = $5, updated_at = now()`,
         [driverId, plate, make, model, year],
       );
       await client.query('COMMIT');
@@ -71,11 +74,12 @@ export async function seedApprovedDriver({ email, displayName, password, plate, 
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
+  const { randomUUID } = await import('node:crypto');
   seedApprovedDriver({
     email: process.env.DEMO_DRIVER_EMAIL ?? 'driver-demo@example.com',
     displayName: 'Demo Driver',
     password: process.env.DEMO_DRIVER_PASSWORD ?? 'demo-driver-pass-1234',
-    plate: 'DEMO-01',
+    plate: process.env.DEMO_DRIVER_PLATE ?? `DEMO-${randomUUID().slice(0, 4).toUpperCase()}`,
     make: 'Toyota', model: 'Corolla', year: 2023,
   })
     .then((result) => { console.info('seeded', result); })

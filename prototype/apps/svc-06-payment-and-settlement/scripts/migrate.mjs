@@ -11,7 +11,8 @@ function connectionConfig() {
   const user = process.env.SVC_06_PG_USER ?? 'svc_06';
   const database = process.env.SVC_06_PG_DATABASE ?? 'svc_06';
   const password = process.env.SVC_06_PG_PASSWORD ?? process.env.LOCAL_SVC_06_PASSWORD ?? 'local-svc06-only';
-  return { host, port, user, database, password, connectionTimeoutMillis: 3000, statement_timeout: 30_000 };
+  const ssl = process.env.PGSSLMODE || process.env.DB_SSL ? { rejectUnauthorized: false } : undefined;
+  return { host, port, user, database, password, connectionTimeoutMillis: 3000, statement_timeout: 30_000, ssl };
 }
 
 async function listMigrations() {

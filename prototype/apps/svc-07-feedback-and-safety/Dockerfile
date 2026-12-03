@@ -21,6 +21,8 @@ COPY --from=production-dependencies /app/node_modules ./node_modules
 COPY --from=production-dependencies /app/apps/svc-07-feedback-and-safety ./apps/svc-07-feedback-and-safety
 COPY --from=build /app/apps/svc-07-feedback-and-safety/dist ./apps/svc-07-feedback-and-safety/dist
 
+COPY apps/svc-07-feedback-and-safety/scripts ./apps/svc-07-feedback-and-safety/scripts
+COPY infra/local/elasticmq/routing.mjs ./infra/local/elasticmq/routing.mjs
 USER node
 HEALTHCHECK --interval=10s --timeout=2s --start-period=5s --retries=3 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:' + (process.env.SVC_07_PORT ?? 3007) + '/health/live').then(response => { if (!response.ok) process.exitCode = 1; }).catch(() => { process.exitCode = 1; })"]

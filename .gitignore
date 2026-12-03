@@ -1,0 +1,39 @@
+# Local LaTeX source backups (team works on Overleaf as single source of truth)
+Source/
+group1_delivery*.zip
+
+# Local copies of instructor delivery guides
+project/
+
+# Local source files for diagrams (PNGs are versioned under delivery_*/Diagrams/)
+delivery_2/Diagrams/system_context_diagram.py
+
+# LaTeX build artifacts (in case anyone compiles locally)
+*.aux
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.bbl
+*.blg
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+
+# Personal Claude Code context (rhawr) — not shared with team
+CLAUDE.md
+.claude/
+
+# Local deploy configuration and log output
+deploy/.env.deploy
+deploy/logs/
+.env
+.env.local
+.env.production
+Frontend/.env.production
+
+# CDK build output and cache
+prototype/infra/cdk/cdk.out/
+prototype/infra/cdk/node_modules/
+prototype/infra/cdk/.cdk.staging/

@@ -2,6 +2,7 @@ import * as cdk from 'aws-cdk-lib';
 import { ApiStack } from './api-stack';
 import { InfrastructureConfig, defaultConfig } from './config';
 import { DataStack } from './data-stack';
+import { FrontendStack } from './frontend-stack';
 import { IamStack } from './iam-stack';
 import { LoggingStack } from './logging-stack';
 import { NetworkStack } from './network-stack';
@@ -12,6 +13,8 @@ export interface UberAppProps {
   readonly env?: cdk.Environment;
   /** Optional output directory used by the integration test. */
   readonly outdir?: string;
+  /** When true (demo profile) the FrontendStack and CloudFront + S3 are wired up. */
+  readonly includeFrontend?: boolean;
 }
 
 export interface UberApp {
@@ -21,6 +24,7 @@ export interface UberApp {
   readonly iam: IamStack;
   readonly data: DataStack;
   readonly api: ApiStack;
+  readonly frontend?: FrontendStack;
 }
 
 /**
@@ -35,15 +39,17 @@ export function buildApp(props: UberAppProps = {}): UberApp {
     region: config.region,
   };
 
-  const network = new NetworkStack(app, 'NetworkStack', { env, config });
-  const logging = new LoggingStack(app, 'LoggingStack', { env, config });
-  const iam = new IamStack(app, 'IamStack', { env, config });
-  const data = new DataStack(app, 'DataStack', {
+  const prefix = `${config.envName}-`;
+
+  const network = new NetworkStack(app, `${prefix}NetworkStack`, { env, config });
+  const logging = new LoggingStack(app, `${prefix}LoggingStack`, { env, config });
+  const iam = new IamStack(app, `${prefix}IamStack`, { env, config });
+  const data = new DataStack(app, `${prefix}DataStack`, {
     env,
     config,
     vpc: network.vpc,
   });
-  const api = new ApiStack(app, 'ApiStack', {
+  const api = new ApiStack(app, `${prefix}ApiStack`, {
     env,
     config,
     vpc: network.vpc,
@@ -52,5 +58,16 @@ export function buildApp(props: UberAppProps = {}): UberApp {
     loggingStack: logging,
   });
 
-  return { app, network, logging, iam, data, api };
+  const includeFrontend = props.includeFrontend ?? config.envName === 'demo';
+  let frontend: FrontendStack | undefined;
+  if (includeFrontend) {
+    frontend = new FrontendStack(app, `${prefix}FrontendStack`, {
+      env,
+      config,
+      loadBalancer: api.loadBalancer,
+    });
+    frontend.addDependency(api);
+  }
+
+  return { app, network, logging, iam, data, api, frontend };
 }
