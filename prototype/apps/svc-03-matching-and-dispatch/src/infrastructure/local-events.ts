@@ -1,6 +1,6 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 
-export function buildRideMatchedEvent({ rideRequestId, riderId, driverId, offerId, correlationId, causationId, quoteId }: {
+export function buildRideMatchedEvent({ rideRequestId, riderId, driverId, correlationId }: {
   rideRequestId: string; riderId: string; driverId: string; offerId: string; correlationId: string; causationId?: string; quoteId?: string;
 }) {
   return {
@@ -51,9 +51,10 @@ export function createLocalSqs(endpoint: string) {
   };
 }
 
-export async function publishLocalEvent(sqs: ReturnType<typeof createLocalSqs>, event: any) {
+export async function publishLocalEvent(sqs: ReturnType<typeof createLocalSqs>, event: unknown) {
+  const { eventType, type } = (event as { eventType?: string; type?: string }) ?? {};
   const message = JSON.stringify(event);
-  const copies = await Promise.allSettled(queuesFor(event.eventType ?? event.type).map(async (QueueName) => {
+  const copies = await Promise.allSettled(queuesFor(eventType ?? type ?? '').map(async (QueueName) => {
     const { QueueUrl } = await sqs('GetQueueUrl', { QueueName });
     const { MessageId } = await sqs('SendMessage', { QueueUrl, MessageBody: message });
     if (!MessageId) throw new Error('Local SQS did not acknowledge the copy.');

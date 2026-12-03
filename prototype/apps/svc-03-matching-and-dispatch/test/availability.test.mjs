@@ -9,7 +9,7 @@ test('PUT /v1/drivers/:driverId/availability stores available driver with locati
   const server = app.listen(0);
   const { port } = server.address();
   try {
-    const res = await fetch(`http://127.0.0.1:${port}/v1/drivers/driver-1/availability`, {
+    const res = await globalThis.fetch(`http://127.0.0.1:${port}/v1/drivers/driver-1/availability`, {
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ available: true, location: { latitude: 4.6, longitude: -74.08 } }),
@@ -45,7 +45,7 @@ test('PUT availability rejects ineligible driver becoming available', async () =
   const server = app.listen(0);
   const { port } = server.address();
   try {
-    const res = await fetch(`http://127.0.0.1:${port}/v1/drivers/driver-1/availability`, {
+    const res = await globalThis.fetch(`http://127.0.0.1:${port}/v1/drivers/driver-1/availability`, {
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ available: true, location: { latitude: 4.6, longitude: -74.08 } }),

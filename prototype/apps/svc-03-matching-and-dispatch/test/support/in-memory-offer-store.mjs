@@ -17,7 +17,7 @@ export class InMemoryOfferStore {
     return this.clean(offer);
   }
 
-  clean(o) { const { expiresAtMs, ...r } = o; return r; }
+  clean(o) { const { expiresAtMs: _expiresAtMs, ...r } = o; void _expiresAtMs; return r; }
 
   async get(offerId) {
     const o = this.offers.get(offerId);

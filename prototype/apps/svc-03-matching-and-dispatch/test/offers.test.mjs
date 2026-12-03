@@ -37,12 +37,12 @@ test('GET /v1/drivers/:driverId/offers/current and accept/reject routes work', a
   const server = app.listen(0);
   const { port } = server.address();
   try {
-    let res = await fetch(`http://127.0.0.1:${port}/v1/drivers/driver-a/offers/current`);
+    let res = await globalThis.fetch(`http://127.0.0.1:${port}/v1/drivers/driver-a/offers/current`);
     assert.equal(res.status, 200);
     let body = await res.json();
     assert.equal(body.id, 'offer-1');
 
-    res = await fetch(`http://127.0.0.1:${port}/v1/offers/offer-1/accept`, {
+    res = await globalThis.fetch(`http://127.0.0.1:${port}/v1/offers/offer-1/accept`, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ driverId: 'driver-a' }),
     });
     assert.equal(res.status, 200);

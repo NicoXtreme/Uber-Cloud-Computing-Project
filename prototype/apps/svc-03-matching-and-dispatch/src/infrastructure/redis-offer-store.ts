@@ -15,11 +15,13 @@ type RedisClient = ReturnType<typeof createClient>;
 
 const OFFER_KEY = (id: string) => `dispatch:offer:${id}`;
 const DRIVER_CURRENT_OFFER = (driverId: string) => `dispatch:driver:${driverId}:current-offer`;
-const REQUEST_ASSIGNMENT = (requestId: string) => `dispatch:request:${requestId}:assignment`;
 const DRIVER_ASSIGNMENT = (driverId: string) => `dispatch:driver:${driverId}:assignment`;
 
-function cleanOffer(offer: any): DispatchOffer {
-  const { expiresAtMs: _m, ...rest } = offer;
+type StoredOffer = { -readonly [K in keyof DispatchOffer]: DispatchOffer[K] } & { expiresAtMs?: number };
+
+function cleanOffer(offer: StoredOffer): DispatchOffer {
+  const { expiresAtMs: _expiresAtMs, ...rest } = offer;
+  void _expiresAtMs;
   return rest as DispatchOffer;
 }
 
@@ -116,11 +118,11 @@ export class RedisOfferStore implements OfferStore {
     return this.materializeExpiry(offerId, JSON.parse(raw));
   }
 
-  private async materializeExpiry(offerId: string, offer: any): Promise<DispatchOffer> {
+  private async materializeExpiry(offerId: string, offer: StoredOffer): Promise<DispatchOffer> {
     if (offer.status === 'pending' && typeof offer.expiresAtMs === 'number' && offer.expiresAtMs <= this.now().getTime()) {
       offer.status = 'expired';
       offer.updatedAt = this.now().toISOString();
-      await this.client.set(OFFER_KEY(offerId), JSON.stringify(offer), { KEEPTTL: true } as any);
+      await this.client.set(OFFER_KEY(offerId), JSON.stringify(offer), { KEEPTTL: true } as unknown as never);
       await this.client.del(DRIVER_CURRENT_OFFER(offer.driverId));
     }
     return cleanOffer(offer);
