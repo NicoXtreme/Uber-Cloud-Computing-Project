@@ -1,4 +1,10 @@
-import type { MessageIdempotencyStore } from '../../../../packages/messaging/dist/index.js';
+/**
+ * Local copy of the MessageIdempotencyStore interface from @uber-prototype/messaging.
+ * Defined here to avoid a cross-package import that the Docker build stage cannot resolve.
+ */
+interface MessageIdempotencyStore {
+  executeOnce(key: string, operation: () => Promise<void>): Promise<'executed' | 'duplicate'>;
+}
 
 export class InMemoryIdempotencyStore implements MessageIdempotencyStore {
   private readonly completed = new Set<string>();
