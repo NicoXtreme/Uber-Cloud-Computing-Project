@@ -1,5 +1,5 @@
-import { useEffect, useId, useState, type FormEvent } from 'react';
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { useId, useState, type FormEvent } from 'react';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { AuthLayout } from '@/components/AuthLayout';
 import { Button } from '@/components/ui/button';
@@ -14,29 +14,29 @@ function readRoleHint(raw: string | null): RoleHint {
   return raw === 'rider' || raw === 'driver' ? raw : null;
 }
 
+function readSafeRedirect(raw: string | null): string | null {
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return null;
+  return raw;
+}
+
 export default function LoginPage() {
   const emailId = useId();
   const passwordId = useId();
   const otpId = useId();
   const [params] = useSearchParams();
-  const navigate = useNavigate();
   const { session, login } = useSession();
   const roleHint = readRoleHint(params.get('role'));
+  const safeFrom = readSafeRedirect(params.get('from'));
 
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(() => params.get('email') ?? '');
   const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('000000');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    if (session) {
-      navigate(session.role === 'driver' ? '/driver' : '/rider', { replace: true });
-    }
-  }, [session, navigate]);
-
   if (session) {
-    return <Navigate to={session.role === 'driver' ? '/driver' : '/rider'} replace />;
+    const target = safeFrom ?? (session.role === 'driver' ? '/driver' : '/rider');
+    return <Navigate to={target} replace />;
   }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -44,12 +44,13 @@ export default function LoginPage() {
     if (submitting) return;
     setSubmitting(true);
     try {
-      const next = await login({ email, password, otp });
-      toast.success(`Bienvenido, ${next.displayName}`);
-      navigate(next.role === 'driver' ? '/driver' : '/rider', { replace: true });
+      const next = await login({ email: email.trim(), password, otp });
+      toast.success(`Bienvenido, ${next.displayName}`, { id: 'login-success' });
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         toast.error('Credenciales inválidas');
+      } else if (error instanceof ApiError && error.status === 422) {
+        toast.error('Revisa el correo, contraseña (mín. 8 caracteres) y OTP de 6 dígitos');
       } else {
         toast.error('No pudimos iniciar sesión. Intenta de nuevo.');
       }

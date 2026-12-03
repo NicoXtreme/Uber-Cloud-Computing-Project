@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,6 +14,7 @@ type RatingCardProps = {
 };
 
 export function RatingCard({ tripId, token, correlationId }: RatingCardProps) {
+  const queryClient = useQueryClient();
   const [score, setScore] = useState<RatingScore | 0>(0);
   const [comment, setComment] = useState('');
   const [submitted, setSubmitted] = useState<RatingScore | null>(null);
@@ -58,6 +60,7 @@ export function RatingCard({ tripId, token, correlationId }: RatingCardProps) {
       });
       toast.success('Calificación enviada. ¡Gracias!');
       setSubmitted(score);
+      void queryClient.invalidateQueries({ queryKey: ['rating-summary'] });
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         setDuplicated(true);

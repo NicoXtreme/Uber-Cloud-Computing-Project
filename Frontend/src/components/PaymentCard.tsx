@@ -35,9 +35,13 @@ export function PaymentCard({
       <CardHeader>
         <CardTitle>Pago</CardTitle>
         <CardDescription>
-          {tripCompleted
-            ? 'Esperando confirmación de svc-06…'
-            : 'Se cobrará automáticamente al completar el viaje.'}
+          {payment
+            ? payment.status === 'pending'
+              ? 'Pago en proceso…'
+              : 'Procesado por svc-06.'
+            : tripCompleted
+              ? 'Esperando confirmación de svc-06…'
+              : 'Se cobrará automáticamente al completar el viaje.'}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex items-center justify-between">

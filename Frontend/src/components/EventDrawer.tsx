@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -24,6 +24,14 @@ export function EventDrawer() {
   const [open, setOpen] = useState(false);
   const [scope, setScope] = useState<EventScope>(currentCid ? 'current' : 'recent');
   const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    if (currentCid) {
+      setScope('current');
+    } else {
+      setScope((prev) => (prev === 'current' ? 'recent' : prev));
+    }
+  }, [currentCid]);
 
   const correlationIds = useMemo(() => {
     if (scope === 'all') return undefined;

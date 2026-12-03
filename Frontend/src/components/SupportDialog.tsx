@@ -86,7 +86,7 @@ export function SupportDialog({ trigger, tripId, defaultCategory = 'billing' }: 
               className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 py-1 text-sm transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
             >
               {CATEGORIES.map((c) => (
-                <option key={c.value} value={c.value}>
+                <option key={c.value} value={c.value} className="bg-popover text-popover-foreground">
                   {c.label}
                 </option>
               ))}
@@ -99,7 +99,7 @@ export function SupportDialog({ trigger, tripId, defaultCategory = 'billing' }: 
               id={descriptionId}
               name="description"
               rows={4}
-              maxLength={2000}
+              maxLength={1000}
               required
               value={description}
               onChange={(e) => setDescription(e.currentTarget.value)}

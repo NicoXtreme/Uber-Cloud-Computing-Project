@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { SessionHeader } from '@/components/SessionHeader';
@@ -8,33 +8,47 @@ import { DriverActions, type DriverStep } from '@/components/DriverActions';
 import { RiderTripView } from '@/components/RiderTripView';
 import { PaymentCard } from '@/components/PaymentCard';
 import { RatingCard } from '@/components/RatingCard';
-import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSession } from '@/session/useSession';
 import { useRecentCorrelationIds } from '@/hooks/useRecentCorrelationIds';
 import { useLatestLocationPolling, useTripPolling } from '@/hooks/useTripPolling';
-import { completeTrip, confirmPickup, sendTripLocation, type Trip } from '@/api/trips';
+import {
+  completeTrip,
+  confirmPickup,
+  isTerminalTripStatus,
+  sendTripLocation,
+  type Trip,
+} from '@/api/trips';
 import { getPaymentForTrip } from '@/api/payments';
 
-function NotFoundView() {
+function NotFoundView({ dashboardPath }: { dashboardPath: string }) {
   return (
-    <main className="grid min-h-dvh place-items-center p-6">
-      <Card className="max-w-md">
-        <CardHeader>
-          <CardTitle>Viaje no disponible</CardTitle>
-          <CardDescription>
-            No estás autorizado para ver este viaje o todavía no existe.
-          </CardDescription>
-        </CardHeader>
-      </Card>
-    </main>
+    <div className="flex min-h-dvh flex-col">
+      <SessionHeader />
+      <main className="grid flex-1 place-items-center p-6">
+        <Card className="w-full max-w-md">
+          <CardHeader>
+            <CardTitle>Viaje no disponible</CardTitle>
+            <CardDescription>
+              No estás autorizado para ver este viaje o todavía no existe.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Link to={dashboardPath}>
+              <Button variant="outline">Volver al panel</Button>
+            </Link>
+          </CardContent>
+        </Card>
+      </main>
+    </div>
   );
 }
 
 export default function TripDetailsPage() {
   const { tripId } = useParams<{ tripId: string }>();
   const [params, setParams] = useSearchParams();
-  const navigate = useNavigate();
   const { session } = useSession();
   const queryClient = useQueryClient();
   const { push: pushCorrelationId } = useRecentCorrelationIds();
@@ -70,11 +84,12 @@ export default function TripDetailsPage() {
 
   const trip = tripQuery.data ?? null;
   const tripCompleted = trip?.status === 'completed';
+  const tripTerminal = trip ? isTerminalTripStatus(trip.status) : false;
 
   const locationQuery = useLatestLocationPolling({
     tripId: tripIdSafe,
     token,
-    enabled: !!trip && !tripCompleted,
+    enabled: !!trip && !tripTerminal,
   });
 
   const paymentQuery = useQuery({
@@ -83,7 +98,9 @@ export default function TripDetailsPage() {
     enabled: !!trip && tripCompleted,
     refetchInterval: (q) => {
       const data = q.state.data;
-      if (data && data.status === 'captured') return false;
+      if (data && (data.status === 'captured' || data.status === 'failed' || data.status === 'refunded')) {
+        return false;
+      }
       return 1500;
     },
     staleTime: 0,
@@ -161,9 +178,10 @@ export default function TripDetailsPage() {
   }
 
   if (!session) {
-    navigate('/login', { replace: true });
-    return null;
+    return <Navigate to="/login" replace />;
   }
+
+  const dashboardPath = session.role === 'driver' ? '/driver' : '/rider';
 
   if (tripQuery.isPending) {
     return (
@@ -181,8 +199,8 @@ export default function TripDetailsPage() {
     );
   }
 
-  if (!trip) return <NotFoundView />;
-  if (!isDriver && !isRider) return <NotFoundView />;
+  if (!trip) return <NotFoundView dashboardPath={dashboardPath} />;
+  if (!isDriver && !isRider) return <NotFoundView dashboardPath={dashboardPath} />;
 
   const readOnly = !isDriver;
 
@@ -205,7 +223,13 @@ export default function TripDetailsPage() {
           {tripCompleted && isRider && (
             <RatingCard tripId={trip.id} token={token} correlationId={correlationId} />
           )}
-          {!tripCompleted && (
+          {tripTerminal ? (
+            <Link to={dashboardPath} className="self-end">
+              <Button variant="outline" size="sm">
+                Volver al panel
+              </Button>
+            </Link>
+          ) : (
             <button
               type="button"
               className="self-end text-xs text-muted-foreground underline"

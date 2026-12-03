@@ -32,8 +32,18 @@ export default function DriverDashboard() {
   const driverId = session?.sub ?? '';
   const token = session?.accessToken ?? '';
 
-  const offerQuery = useOfferPolling({ driverId, enabled: online && driverId !== '' });
+  const offerQuery = useOfferPolling({
+    driverId,
+    enabled: online && driverId !== '' && waitingTrip === null,
+  });
   const offer = offerQuery.data ?? null;
+
+  const onlineRef = useRef(online);
+  const driverIdRef = useRef(driverId);
+  const tokenRef = useRef(token);
+  onlineRef.current = online;
+  driverIdRef.current = driverId;
+  tokenRef.current = token;
 
   const ensureCorrelationId = useCallback(() => {
     if (!correlationRef.current) correlationRef.current = crypto.randomUUID();
@@ -98,7 +108,7 @@ export default function DriverDashboard() {
   }
 
   useEffect(() => {
-    if (!online) return;
+    if (!online || waitingTrip !== null) return;
     const id = window.setInterval(() => {
       setHeartbeatIn((prev) => {
         if (prev <= 1) {
@@ -109,49 +119,50 @@ export default function DriverDashboard() {
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [online, sendHeartbeat]);
+  }, [online, waitingTrip, sendHeartbeat]);
 
   useEffect(() => {
     return () => {
       // why: if the driver walks away while online, do not leave Redis holding them available.
-      if (online && driverId && token) {
+      if (onlineRef.current && driverIdRef.current && tokenRef.current) {
         void putAvailability({
-          driverId,
-          token,
+          driverId: driverIdRef.current,
+          token: tokenRef.current,
           correlationId: ensureCorrelationId(),
           state: { available: false },
         }).catch(() => undefined);
       }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [ensureCorrelationId]);
 
   const handleAccept = useCallback(
     async (acceptedOffer: Offer) => {
-      if (!driverId || !token) return;
+      if (!driverId || !token || acting || waitingTrip !== null) return;
       setActing(true);
       try {
-        await acceptOffer({
+        const updated = await acceptOffer({
           offerId: acceptedOffer.id,
           driverId,
           token,
           correlationId: ensureCorrelationId(),
           idempotencyKey: crypto.randomUUID(),
         });
+        queryClient.setQueryData<Offer | null>(['driver-offer', driverId], updated);
         setWaitingTrip(acceptedOffer.rideRequestId);
         toast.success('Oferta aceptada. Preparando tu viaje…');
       } catch {
         toast.error('No pudimos aceptar la oferta');
+        void queryClient.invalidateQueries({ queryKey: ['driver-offer', driverId] });
       } finally {
         setActing(false);
       }
     },
-    [driverId, token, ensureCorrelationId],
+    [driverId, token, acting, waitingTrip, ensureCorrelationId, queryClient],
   );
 
   const handleReject = useCallback(
     async (rejectedOffer: Offer) => {
-      if (!driverId || !token) return;
+      if (!driverId || !token || acting || waitingTrip !== null) return;
       setActing(true);
       try {
         await rejectOffer({
@@ -165,11 +176,12 @@ export default function DriverDashboard() {
         await queryClient.invalidateQueries({ queryKey: ['driver-offer', driverId] });
       } catch {
         toast.error('No pudimos rechazar la oferta');
+        void queryClient.invalidateQueries({ queryKey: ['driver-offer', driverId] });
       } finally {
         setActing(false);
       }
     },
-    [driverId, token, ensureCorrelationId, queryClient],
+    [driverId, token, acting, waitingTrip, ensureCorrelationId, queryClient],
   );
 
   const handleExpire = useCallback(() => {
@@ -180,9 +192,12 @@ export default function DriverDashboard() {
   useEffect(() => {
     if (!waitingTrip || !token) return;
     let cancelled = false;
+    let inFlight = false;
     let attempts = 0;
     const tripId = `trip_${waitingTrip}`;
     const id = window.setInterval(async () => {
+      if (inFlight) return;
+      inFlight = true;
       attempts += 1;
       try {
         const trip = await getTripById({ tripId, token });
@@ -197,10 +212,14 @@ export default function DriverDashboard() {
           setWaitingTrip(null);
         }
       } catch {
+        if (cancelled) return;
         if (attempts > 15) {
           window.clearInterval(id);
+          toast.error('El viaje no se registró a tiempo, refresca la página');
           setWaitingTrip(null);
         }
+      } finally {
+        inFlight = false;
       }
     }, 1000);
     return () => {
@@ -214,13 +233,13 @@ export default function DriverDashboard() {
     return (
       <OfferCard
         offer={offer}
-        acting={acting}
+        acting={acting || waitingTrip !== null}
         onAccept={() => handleAccept(offer)}
         onReject={() => handleReject(offer)}
         onExpire={handleExpire}
       />
     );
-  }, [online, offer, acting, handleAccept, handleReject, handleExpire]);
+  }, [online, offer, acting, waitingTrip, handleAccept, handleReject, handleExpire]);
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -229,6 +248,7 @@ export default function DriverDashboard() {
         <AvailabilityPanel
           location={location}
           onLocationChange={setLocation}
+          onLocationCommit={sendHeartbeat}
           online={online}
           busy={busy}
           heartbeatInSeconds={heartbeatIn}

@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { SupportDialog } from '@/components/SupportDialog';
@@ -11,6 +11,7 @@ export function SessionHeader() {
   if (!session) return null;
 
   const roleLabel = session.role === 'driver' ? 'Conductor' : 'Pasajero';
+  const dashboardPath = session.role === 'driver' ? '/driver' : '/rider';
 
   function onLogout() {
     logout();
@@ -20,7 +21,12 @@ export function SessionHeader() {
   return (
     <header className="flex items-center justify-between border-b border-border bg-card/40 px-6 py-3">
       <div className="flex flex-col">
-        <span className="text-xs uppercase tracking-widest text-muted-foreground">Uber-Cloud</span>
+        <Link
+          to={dashboardPath}
+          className="text-xs uppercase tracking-widest text-muted-foreground hover:text-foreground"
+        >
+          Uber-Cloud
+        </Link>
         <span className="text-sm font-medium">{session.displayName}</span>
       </div>
       <div className="flex items-center gap-3">

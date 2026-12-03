@@ -15,6 +15,7 @@ import type { GeoPoint } from '@/api/rides';
 type AvailabilityPanelProps = {
   location: GeoPoint;
   onLocationChange: (next: GeoPoint) => void;
+  onLocationCommit?: () => void;
   online: boolean;
   busy: boolean;
   heartbeatInSeconds: number;
@@ -28,6 +29,7 @@ const CHAPINERO: GeoPoint = { latitude: 4.65, longitude: -74.08 };
 export function AvailabilityPanel({
   location,
   onLocationChange,
+  onLocationCommit,
   online,
   busy,
   heartbeatInSeconds,
@@ -89,7 +91,11 @@ export function AvailabilityPanel({
               type="button"
               size="sm"
               variant={editing ? 'default' : 'ghost'}
-              onClick={() => setEditing((v) => !v)}
+              onClick={() => {
+                const nextEditing = !editing;
+                setEditing(nextEditing);
+                if (!nextEditing) onLocationCommit?.();
+              }}
             >
               {editing ? 'Listo' : 'Mover ubicación'}
             </Button>

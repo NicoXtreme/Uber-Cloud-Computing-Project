@@ -52,9 +52,15 @@ export default function RegisterPage() {
     setErrors({});
     setSubmitting(true);
     try {
-      await registerRider({ email, password, displayName, role: 'rider' });
+      const trimmedEmail = email.trim();
+      await registerRider({
+        email: trimmedEmail,
+        password,
+        displayName: displayName.trim(),
+        role: 'rider',
+      });
       toast.success('Cuenta creada. Inicia sesión para continuar.');
-      navigate(`/login?role=rider&email=${encodeURIComponent(email)}`);
+      navigate(`/login?role=rider&email=${encodeURIComponent(trimmedEmail)}`);
     } catch (error) {
       if (error instanceof ApiError) {
         if (error.status === 409) {

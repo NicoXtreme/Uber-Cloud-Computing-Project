@@ -37,6 +37,9 @@ export function listEvents({
   limit,
   signal,
 }: ListEventsArgs): Promise<{ events: JournalEvent[] }> {
+  if (correlationIds && correlationIds.length === 0) {
+    return Promise.resolve({ events: [] });
+  }
   const params = new URLSearchParams();
   if (correlationIds) {
     for (const cid of correlationIds) params.append('correlationId', cid);

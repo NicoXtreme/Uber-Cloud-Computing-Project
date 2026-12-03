@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -23,12 +23,17 @@ type OfferCardProps =
       onExpire: () => void;
     };
 
+function parseMs(iso: string): number {
+  const ms = new Date(iso).getTime();
+  return Number.isFinite(ms) ? ms : Date.now();
+}
+
 function useCountdown(expiresAtIso: string): number {
   const [remaining, setRemaining] = useState(() =>
-    Math.max(0, (new Date(expiresAtIso).getTime() - Date.now()) / 1000),
+    Math.max(0, (parseMs(expiresAtIso) - Date.now()) / 1000),
   );
   useEffect(() => {
-    const target = new Date(expiresAtIso).getTime();
+    const target = parseMs(expiresAtIso);
     const tick = () => setRemaining(Math.max(0, (target - Date.now()) / 1000));
     tick();
     const id = window.setInterval(tick, 500);
@@ -68,14 +73,18 @@ function PendingOffer({
 }: Extract<OfferCardProps, { offer: Offer }>) {
   const totalSeconds = Math.max(
     1,
-    Math.round((new Date(offer.expiresAt).getTime() - new Date(offer.createdAt).getTime()) / 1000),
+    Math.round((parseMs(offer.expiresAt) - parseMs(offer.createdAt)) / 1000),
   );
   const remaining = useCountdown(offer.expiresAt);
   const expired = remaining <= 0;
+  const expiredFiredFor = useRef<string | null>(null);
 
   useEffect(() => {
-    if (expired) onExpire();
-  }, [expired, onExpire]);
+    if (expired && expiredFiredFor.current !== offer.id) {
+      expiredFiredFor.current = offer.id;
+      onExpire();
+    }
+  }, [expired, offer.id, onExpire]);
 
   return (
     <Card>
