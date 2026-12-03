@@ -17,7 +17,25 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import process from 'node:process';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { createClient as createRedisClient } from 'redis';
 import { seedApprovedDriver } from './seed-accounts.mjs';
+
+async function clearStaleDispatchState() {
+  const url = process.env.DEMO_REDIS_URL
+    ?? `redis://:${encodeURIComponent(process.env.LOCAL_REDIS_PASSWORD ?? 'local-redis-only')}@127.0.0.1:6379`;
+  const client = createRedisClient({ url });
+  client.on('error', () => undefined);
+  try {
+    await client.connect();
+    for await (const key of client.scanIterator({ MATCH: 'dispatch:*', COUNT: 200 })) {
+      await client.del(key);
+    }
+  } catch (error) {
+    console.warn(`[demo] could not flush stale dispatch state: ${error.message}`);
+  } finally {
+    try { await client.quit(); } catch { /* best effort */ }
+  }
+}
 
 const here = dirname(fileURLToPath(import.meta.url));
 const evidenceDir = join(here, 'evidence');
@@ -91,6 +109,9 @@ async function main() {
 
   console.info('[demo] waiting for all eight services to report healthy');
   await waitForHealthy();
+
+  console.info('[demo] flushing stale dispatch state from Redis');
+  await clearStaleDispatchState();
 
   const correlationId = `demo-${randomUUID()}`;
   console.info(`[demo] correlationId=${correlationId}`);
