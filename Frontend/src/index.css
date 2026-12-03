@@ -17,6 +17,13 @@
   filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.95) saturate(0.6);
 }
 
+/* Trap Leaflet's own panes (markers z=600, popups z=700, controls z=800) inside
+   a local stacking context so they cannot paint above shadcn overlays/drawers. */
+.leaflet-container {
+  z-index: 0;
+  isolation: isolate;
+}
+
 :root {
   color-scheme: light dark;
   --background: oklch(1 0 0);
