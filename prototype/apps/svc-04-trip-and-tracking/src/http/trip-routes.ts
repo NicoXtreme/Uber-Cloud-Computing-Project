@@ -74,7 +74,13 @@ export function createTripRouter({ repository, telemetryRepository, verifyBearer
     change: TripTransition,
   ): Promise<void> {
     const trip = await loadOwnedTrip(tripId, response.locals.principal);
-    const updated = await repository.transition(trip.id, trip.revision, change);
+    const updated = await repository.transition(
+      trip.id,
+      trip.revision,
+      change,
+      undefined,
+      response.locals.trace.correlationId,
+    );
     response.status(200).json(serialize(updated));
   }
 

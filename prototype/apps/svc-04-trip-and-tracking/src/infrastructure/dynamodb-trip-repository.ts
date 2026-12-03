@@ -1,14 +1,53 @@
+import { randomUUID } from 'node:crypto';
 import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import {
   createTrip, nonNegativeInteger, resourceId, restoreTrip, transitionTrip,
 } from '../domain/trip.js';
-import type { Coordinate, NewTrip, TripState, TripTransition } from '../domain/trip.js';
+import type { NewTrip, TripState, TripTransition } from '../domain/trip.js';
 import { TripRepositoryError } from '../domain/trip-repository.js';
 import type { TripRepository } from '../domain/trip-repository.js';
 import { tripTable } from './dynamodb.js';
 
 type DocumentSender = Pick<DynamoDBDocumentClient, 'send'>;
+
+function tripLifecycleEvent(
+  type: 'TripStarted' | 'TripCompleted' | 'TripCancelled',
+  trip: TripState,
+  correlationId: string,
+) {
+  const requestId = trip.rideRequestId;
+  if (!requestId) return undefined;
+  const data: Record<string, unknown> = {
+    tripId: trip.id,
+    requestId,
+    riderId: trip.riderId,
+    driverId: trip.driverId,
+  };
+  if (type === 'TripStarted') {
+    data.startedAt = trip.updatedAt;
+  } else if (type === 'TripCompleted') {
+    data.completedAt = trip.updatedAt;
+    data.distanceMeters = 0;
+    data.durationSeconds = Math.max(
+      0,
+      Math.floor((Date.parse(trip.updatedAt) - Date.parse(trip.createdAt)) / 1000),
+    );
+  } else {
+    data.cancelledAt = trip.updatedAt;
+    data.cancelledBy = 'system';
+    if (trip.cancellationReason !== undefined) data.reason = trip.cancellationReason;
+  }
+  return {
+    version: 1,
+    type,
+    source: 'svc-04',
+    eventId: randomUUID(),
+    correlationId,
+    occurredAt: trip.updatedAt,
+    data,
+  };
+}
 
 export class DynamoDbTripRepository implements TripRepository {
   constructor(private readonly client: DocumentSender) {}
@@ -51,6 +90,7 @@ export class DynamoDbTripRepository implements TripRepository {
     expectedRevision: number,
     change: TripTransition,
     now?: Date,
+    correlationId = randomUUID(),
   ): Promise<TripState> {
     resourceId(tripId, 'tripId');
     nonNegativeInteger(expectedRevision, 'expectedRevision');
@@ -64,12 +104,12 @@ export class DynamoDbTripRepository implements TripRepository {
     }
 
     const next = transitionTrip(current, change, now);
-    return this.saveTransition(current, next);
+    return this.saveTransition(current, next, correlationId);
   }
 
-  private async saveTransition(current: TripState, next: TripState): Promise<TripState> {
+  private async saveTransition(current: TripState, next: TripState, correlationId = randomUUID()): Promise<TripState> {
     const assignments = ['#status = :next', 'revision = :revision', 'updatedAt = :updatedAt'];
-    const values: Record<string, string | number | Coordinate> = {
+    const values: Record<string, unknown> = {
       ':expected': current.revision,
       ':current': current.status,
       ':next': next.status,
@@ -89,13 +129,32 @@ export class DynamoDbTripRepository implements TripRepository {
       assignments.push('cancellationReason = :cancellationReason');
       values[':cancellationReason'] = next.cancellationReason;
     }
+    const lifecycleEvent = 'status' in next && current.status !== next.status
+      ? tripLifecycleEvent(
+        next.status === 'in_progress'
+          ? 'TripStarted'
+          : next.status === 'completed'
+            ? 'TripCompleted'
+            : next.status === 'cancelled'
+              ? 'TripCancelled'
+              : 'TripStarted',
+        next,
+        correlationId,
+      )
+      : undefined;
+    if (lifecycleEvent) {
+      assignments.push('outboxEvent = :outboxEvent');
+      values[':outboxEvent'] = lifecycleEvent;
+    }
 
     try {
       await this.client.send(new UpdateCommand({
         TableName: tripTable,
         Key: { trip_id: current.id },
         ConditionExpression: 'attribute_exists(trip_id) AND revision = :expected AND #status = :current',
-        UpdateExpression: `SET ${assignments.join(', ')}`,
+        UpdateExpression: lifecycleEvent
+          ? `SET ${assignments.join(', ')} REMOVE outboxPublishedAt`
+          : `SET ${assignments.join(', ')}`,
         ExpressionAttributeNames: { '#status': 'status' },
         ExpressionAttributeValues: values,
       }));
