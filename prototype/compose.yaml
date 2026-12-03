@@ -98,6 +98,10 @@ services:
       HOST: "0.0.0.0"
       SVC_02_PORT: "3002"
       SVC_02_DYNAMODB_ENDPOINT: http://dynamodb-local:8000
+      SQS_ENDPOINT: http://elasticmq:9324/
+      SVC_02_PRICING_BASE_URL: http://svc-05:3005
+      SVC_01_JWT_SECRET: ${SVC_01_JWT_SECRET:-}
+      SVC_01_JWT_ISSUER: ${SVC_01_JWT_ISSUER:-svc-01}
     networks: [gateway, local]
     depends_on:
       dynamodb-local:
@@ -112,6 +116,8 @@ services:
       HOST: "0.0.0.0"
       SVC_08_PORT: "${SVC_08_PORT:-3008}"
       SVC_08_DYNAMODB_ENDPOINT: http://dynamodb-local:8000
+      SQS_ENDPOINT: http://elasticmq:9324/
+      SVC_08_EXPOSE_INTERNAL: "1"
     networks: [local]
     depends_on:
       dynamodb-local:
@@ -168,6 +174,9 @@ services:
       SVC_04_PORT: "3004"
       HEALTH_PORT: "3004"
       SVC_04_DYNAMODB_ENDPOINT: http://dynamodb-local:8000
+      SQS_ENDPOINT: http://elasticmq:9324/
+      SVC_01_JWT_SECRET: ${SVC_01_JWT_SECRET:-}
+      SVC_01_JWT_ISSUER: ${SVC_01_JWT_ISSUER:-svc-01}
     depends_on:
       dynamodb-local:
         condition: service_healthy
@@ -219,6 +228,7 @@ services:
       HEALTH_PORT: "3007"
       SVC_07_DYNAMODB_ENDPOINT: http://dynamodb-local:8000
       SVC_04_BASE_URL: http://svc-04:3004
+      SQS_ENDPOINT: http://elasticmq:9324/
     depends_on:
       dynamodb-local:
         condition: service_healthy

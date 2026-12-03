@@ -5,6 +5,7 @@ import type { RideRoutesDependencies } from './http/ride-request-routes.js';
 import { createRideRequestDocumentClient } from './infrastructure/dynamodb.js';
 import { DynamoDbRideRequestRepository, rideRequestTable } from './infrastructure/dynamodb-ride-request-repository.js';
 import { createPricingHttpClient } from './infrastructure/pricing-http-client.js';
+import { createSharedJwtVerifier } from './infrastructure/jwt-verifier.js';
 
 const health = { service: 'svc-02', status: 'ok' };
 
@@ -33,6 +34,7 @@ const dynamodb = createRideRequestDocumentClient();
 export const app = createApp({
   repository: new DynamoDbRideRequestRepository(dynamodb),
   getQuote: createPricingHttpClient(),
+  verifyBearerToken: process.env.SVC_01_JWT_SECRET ? createSharedJwtVerifier() : undefined,
   checkReadiness: async () => {
     const { Table } = await dynamodb.send(new DescribeTableCommand({ TableName: rideRequestTable }));
     return Table?.TableStatus === 'ACTIVE';

@@ -1,5 +1,7 @@
 import { DescribeTableCommand } from '@aws-sdk/client-dynamodb';
 import express from 'express';
+import { InMemoryEventJournal } from './application/event-journal.js';
+import { createEventJournalRouter } from './http/event-journal-routes.js';
 import { createNotificationRouter } from './http/notification-routes.js';
 import type { NotificationRoutesDependencies } from './http/notification-routes.js';
 import { createNotificationDocumentClient, notificationHistoryIndex, notificationTable } from './infrastructure/dynamodb.js';
@@ -8,8 +10,9 @@ import { DynamoDbNotificationPreferencesRepository } from './infrastructure/noti
 
 const health = { service: 'svc-08', status: 'ok' };
 const dynamodb = createNotificationDocumentClient();
+export const eventJournal = new InMemoryEventJournal();
 
-export function createApp(checkReadiness: () => Promise<boolean>, dependencies?: NotificationRoutesDependencies) {
+export function createApp(checkReadiness: () => Promise<boolean>, dependencies?: NotificationRoutesDependencies, journal?: InMemoryEventJournal) {
   const app = express();
   app.get('/health/live', (_request, response) => {
     response.json(health);
@@ -26,6 +29,9 @@ export function createApp(checkReadiness: () => Promise<boolean>, dependencies?:
     response.status(503).json({ service: health.service, status: 'unavailable' });
   });
   if (dependencies) app.use('/v1/users', createNotificationRouter(dependencies));
+  if (journal && process.env.SVC_08_EXPOSE_INTERNAL === '1') {
+    app.use('/v1', createEventJournalRouter(journal));
+  }
   return app;
 }
 
@@ -37,7 +43,7 @@ export const app = createApp(async () => {
 }, {
   preferences: new DynamoDbNotificationPreferencesRepository(dynamodb),
   logs: new DynamoDbMessageLogRepository(dynamodb),
-});
+}, eventJournal);
 
 export function closeDynamoDb() {
   dynamodb.destroy();
