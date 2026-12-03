@@ -10,7 +10,7 @@
     "validate:openapi": "node scripts/validate-openapi.mjs",
     "validate:events": "node scripts/validate-events.mjs"
   },
-  "devDependencies": {
+  "dependencies": {
     "@apidevtools/swagger-parser": "^13.0.0",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1"

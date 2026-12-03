@@ -7,7 +7,7 @@ case "$action" in
 esac
 
 dynamodb() {
-  aws --endpoint-url http://127.0.0.1:8000 --cli-connect-timeout 3 --cli-read-timeout 10 --no-cli-pager dynamodb "$@"
+  aws --endpoint-url "${LOCAL_DYNAMODB_BOOTSTRAP_ENDPOINT:-http://127.0.0.1:8000}" --cli-connect-timeout 3 --cli-read-timeout 10 --no-cli-pager dynamodb "$@"
 }
 
 attempt=1

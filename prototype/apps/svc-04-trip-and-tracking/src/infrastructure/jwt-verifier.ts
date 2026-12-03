@@ -52,6 +52,10 @@ export function createSharedJwtVerifier(options: {
     if (payload.iss !== issuer) return null;
     if (typeof payload.exp !== 'number' || payload.exp * 1000 <= now().getTime()) return null;
     if (typeof payload.sub !== 'string' || typeof payload.role !== 'string') return null;
+    if (payload.role === 'driver') {
+      if (typeof payload.driverId !== 'string') return null;
+      return { subject: payload.driverId, role: payload.role };
+    }
     return { subject: payload.sub, role: payload.role };
   };
 }

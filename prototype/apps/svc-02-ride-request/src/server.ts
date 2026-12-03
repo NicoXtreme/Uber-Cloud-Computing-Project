@@ -26,10 +26,19 @@ void (async () => {
     const sqs = createLocalSqs(process.env.SQS_ENDPOINT);
     const client = createRideRequestDocumentClient();
     const repository = new DynamoDbRideRequestRepository(client);
+    const publishPendingRideEvents = process.env.SVC_02_RUN_OUTBOX === '1'
+      // @ts-expect-error JS modules outside TS project
+      ? (await import('../scripts/ride-event-outbox.mjs')).publishPendingRideEvents
+      : undefined;
     let active = true;
+    let polling = false;
     const timer = setInterval(() => {
-      if (!active) return;
-      void pollMatchingOutcomes(sqs, repository).catch(() => undefined);
+      if (!active || polling) return;
+      polling = true;
+      void Promise.allSettled([
+        pollMatchingOutcomes(sqs, repository),
+        publishPendingRideEvents?.(client, sqs),
+      ]).finally(() => { polling = false; });
     }, 1000);
     timer.unref?.();
     stopPolling = () => { active = false; clearInterval(timer); client.destroy(); };

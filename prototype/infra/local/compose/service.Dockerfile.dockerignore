@@ -8,4 +8,17 @@
 !apps/*/tsconfig.json
 !apps/*/src/
 !apps/*/src/**
+!packages/
+!packages/contracts/
+!packages/contracts/package.json
+!packages/contracts/scripts/
+!packages/contracts/scripts/**
+!packages/contracts/events/
+!packages/contracts/events/**
+!infra/
+!infra/local/
+!infra/local/elasticmq/
+!infra/local/elasticmq/routing.mjs
+!apps/*/scripts/
+!apps/*/scripts/**
 **/.env*

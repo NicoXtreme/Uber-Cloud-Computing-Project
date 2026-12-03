@@ -13,9 +13,9 @@ export function queuesFor(type: string): string[] {
 
 export function createLocalSqs(endpoint: string) {
   const url = new URL(endpoint);
-  if (url.protocol !== 'http:' || !['localhost', '127.0.0.1', '[::1]', 'elasticmq'].includes(url.hostname) ||
+  if (url.protocol !== 'http:' || !['localhost', '127.0.0.1', '[::1]', 'elasticmq', 'floci'].includes(url.hostname) ||
       url.href !== `${url.origin}/`) {
-    throw new Error('SQS_ENDPOINT must be a trusted local ElasticMQ origin.');
+    throw new Error('SQS_ENDPOINT must be a trusted local SQS origin (ElasticMQ or Floci).');
   }
   return async (operation: string, input: unknown) => {
     const response = await fetch(url, {

@@ -9,4 +9,17 @@
 !apps/svc-02-ride-request/tsconfig.json
 !apps/svc-02-ride-request/src/
 !apps/svc-02-ride-request/src/**
+!packages/
+!packages/contracts/
+!packages/contracts/package.json
+!packages/contracts/scripts/
+!packages/contracts/scripts/**
+!packages/contracts/events/
+!packages/contracts/events/**
+!infra/
+!infra/local/
+!infra/local/elasticmq/
+!infra/local/elasticmq/routing.mjs
+!apps/svc-02-ride-request/scripts/
+!apps/svc-02-ride-request/scripts/**
 **/.env*

@@ -3,7 +3,7 @@ import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 
 export const ratingTable = 'svc-07-feedback-safety';
 
-const localHosts = ['localhost', '127.0.0.1', '[::1]', 'd4-dynamodb', 'dynamodb-local'];
+const localHosts = ['localhost', '127.0.0.1', '[::1]', 'd4-dynamodb', 'dynamodb-local', 'floci'];
 
 export function createRatingDocumentClient(
   endpoint = process.env.SVC_07_DYNAMODB_ENDPOINT ?? 'http://127.0.0.1:8000',

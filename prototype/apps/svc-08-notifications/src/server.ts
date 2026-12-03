@@ -14,20 +14,6 @@ if (process.env.SQS_ENDPOINT) {
     try {
       // @ts-expect-error JS modules outside TS project
       const { createLocalSqs } = await import('../../../infra/local/elasticmq/routing.mjs');
-      const sqs = createLocalSqs(process.env.SQS_ENDPOINT);
-
-      // @ts-expect-error JS modules outside TS project
-      const journal = await import('../scripts/event-journal-consumer.mjs');
-      stopConsumers.push(journal.startEventJournalConsumer({ sqs, journal: eventJournal }));
-    } catch (error) {
-      console.error('SVC-08 failed to start event-journal consumer', error);
-    }
-  })();
-
-  void (async () => {
-    try {
-      // @ts-expect-error JS modules outside TS project
-      const { createLocalSqs } = await import('../../../infra/local/elasticmq/routing.mjs');
       const { createNotificationDocumentClient } = await import('./infrastructure/dynamodb.js');
       const { DynamoDbMessageLogRepository } = await import('./infrastructure/message-log-repository.js');
       const { DynamoDbNotificationPreferencesRepository } = await import('./infrastructure/notification-preferences-repository.js');
@@ -43,7 +29,9 @@ if (process.env.SQS_ENDPOINT) {
         preferences: new DynamoDbNotificationPreferencesRepository(client),
         provider: new SimulatedDeliveryProvider(),
       };
-      const stop = startNotificationConsumer({ sqs, dependencies, idempotencyStore: new InMemoryIdempotencyStore() });
+      const stop = startNotificationConsumer({
+        sqs, dependencies, idempotencyStore: new InMemoryIdempotencyStore(), journal: eventJournal,
+      });
       stopConsumers.push(async () => { await stop(); client.destroy(); });
     } catch (error) {
       console.error('SVC-08 failed to start notification event consumer', error);

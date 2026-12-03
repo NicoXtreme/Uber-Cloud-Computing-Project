@@ -1,6 +1,7 @@
 import { json, Router } from 'express';
 import type { NextFunction, Request } from 'express';
 import { AccountRepositoryError } from '../domain/errors.js';
+import type { DriverRepository } from '../domain/driver.js';
 import { userRoles, type UserRepository, type UserRole } from '../domain/user.js';
 import { hashPassword, verifyPassword } from '../auth/password.js';
 import { signToken, TokenError, verifyToken, type TokenConfig } from '../auth/jwt.js';
@@ -10,6 +11,7 @@ export const authPath = '/v1/auth';
 
 export interface AuthRoutesDependencies {
   readonly users: UserRepository;
+  readonly drivers?: Pick<DriverRepository, 'findByUserId'>;
   readonly tokens: TokenConfig;
   readonly now?: () => Date;
 }
@@ -53,13 +55,14 @@ function isOtpShape(value: unknown): value is string {
   return typeof value === 'string' && /^[0-9]{6}$/.test(value);
 }
 
-export function createAuthRouter({ users, tokens, now = () => new Date() }: AuthRoutesDependencies): Router {
+export function createAuthRouter({ users, drivers, tokens, now = () => new Date() }: AuthRoutesDependencies): Router {
   const router = Router();
   const parseJson = json({ limit: '16kb', strict: false });
 
-  function issueTokens(subject: string, role: UserRole) {
+  async function issueTokens(subject: string, role: UserRole) {
+    const driver = role === 'driver' ? await drivers?.findByUserId(subject) : undefined;
     return {
-      accessToken: signToken(tokens, { subject, role, type: 'access', now: now() }),
+      accessToken: signToken(tokens, { subject, role, driverId: driver?.id, type: 'access', now: now() }),
       refreshToken: signToken(tokens, { subject, role, type: 'refresh', now: now() }),
       expiresInSeconds: tokens.accessTtlSeconds,
     };
@@ -101,10 +104,10 @@ export function createAuthRouter({ users, tokens, now = () => new Date() }: Auth
     if (!user || !(await verifyPassword(body.password as string, user.passwordHash))) {
       throw new AccountHttpError(401);
     }
-    response.status(200).json(issueTokens(user.id, user.role));
+    response.status(200).json(await issueTokens(user.id, user.role));
   });
 
-  router.post('/refresh', requireJson, parseJson, (request: Request, response: AccountResponse) => {
+  router.post('/refresh', requireJson, parseJson, async (request: Request, response: AccountResponse) => {
     const body = (request.body ?? {}) as RefreshBody;
     expect(body.refreshToken, 'refreshToken', (v) => typeof v === 'string' && v.length > 0, 'A refresh token is required.');
     try {
@@ -112,7 +115,7 @@ export function createAuthRouter({ users, tokens, now = () => new Date() }: Auth
       if (!(userRoles as readonly string[]).includes(claims.role)) {
         throw new AccountHttpError(401);
       }
-      response.status(200).json(issueTokens(claims.sub, claims.role as UserRole));
+      response.status(200).json(await issueTokens(claims.sub, claims.role as UserRole));
     } catch (error) {
       if (error instanceof TokenError) throw new AccountHttpError(401);
       throw error;

@@ -1,7 +1,7 @@
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 
-const localHosts = ['localhost', '127.0.0.1', '[::1]', 'd4-dynamodb', 'dynamodb-local'];
+const localHosts = ['localhost', '127.0.0.1', '[::1]', 'd4-dynamodb', 'dynamodb-local', 'floci'];
 
 export function createRideRequestDocumentClient(
   endpoint = process.env.SVC_02_DYNAMODB_ENDPOINT ?? 'http://127.0.0.1:8000',

@@ -47,7 +47,12 @@ export function createApp(dependencies: AppDependencies) {
     response.status(503).json({ service: health.service, status: 'unavailable' });
   });
   app.use(addAccountTrace);
-  app.use(authPath, createAuthRouter({ users: dependencies.users, tokens: dependencies.tokens, now: dependencies.now }));
+  app.use(authPath, createAuthRouter({
+    users: dependencies.users,
+    drivers: dependencies.drivers,
+    tokens: dependencies.tokens,
+    now: dependencies.now,
+  }));
   app.use(usersPath, createUserRouter({ users: dependencies.users, tokens: dependencies.tokens }));
   if (dependencies.applications && dependencies.drivers && dependencies.vehicles) {
     app.use(

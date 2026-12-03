@@ -3,7 +3,7 @@ import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
 import pg from 'pg';
 
-const migrationsDir = fileURLToPath(new URL('../migrations/', import.meta.url));
+const migrationsDir = new URL('../migrations/', import.meta.url);
 
 function connectionConfig() {
   const host = process.env.SVC_05_PG_HOST ?? '127.0.0.1';
@@ -15,7 +15,7 @@ function connectionConfig() {
 }
 
 async function listMigrations() {
-  const entries = await readdir(migrationsDir);
+  const entries = await readdir(fileURLToPath(migrationsDir));
   return entries.filter((name) => name.endsWith('.sql')).sort();
 }
 

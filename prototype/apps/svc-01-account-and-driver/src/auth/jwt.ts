@@ -8,6 +8,7 @@ export type PrincipalRole = UserRole | ServiceRole;
 
 export interface TokenClaims {
   readonly sub: string;
+  readonly driverId?: string;
   readonly role: PrincipalRole;
   readonly typ: TokenType;
   readonly iss: string;
@@ -55,6 +56,7 @@ export function loadTokenConfig(env: NodeJS.ProcessEnv = process.env): TokenConf
 
 export interface SignTokenInput {
   readonly subject: string;
+  readonly driverId?: string;
   readonly role: PrincipalRole;
   readonly type: TokenType;
   readonly now?: Date;
@@ -66,6 +68,7 @@ export function signToken(config: TokenConfig, input: SignTokenInput): string {
   const ttl = input.ttlSeconds ?? (input.type === 'access' ? config.accessTtlSeconds : config.refreshTtlSeconds);
   const payload: Omit<TokenClaims, 'iss'> = {
     sub: input.subject,
+    ...(input.type === 'access' && input.role === 'driver' && input.driverId ? { driverId: input.driverId } : {}),
     role: input.role,
     typ: input.type,
     iat: nowSeconds,

@@ -122,7 +122,7 @@ function createTransport(sqs) {
  * Each message is routed through processMessage which handles idempotency,
  * transient retry backoff, and dead-lettering.
  */
-export async function pollNotificationEvents(sqs, dependencies, idempotencyStore) {
+export async function pollNotificationEvents(sqs, dependencies, idempotencyStore, journal) {
   const { QueueUrl } = await sqs('GetQueueUrl', { QueueName: QUEUE_NAME });
   const { QueueUrl: dlqUrl } = await sqs('GetQueueUrl', { QueueName: DLQ_NAME });
 
@@ -153,6 +153,7 @@ export async function pollNotificationEvents(sqs, dependencies, idempotencyStore
       },
       handle: async (event) => {
         await applyNotificationEvent(event, dependencies);
+        journal?.record(event);
       },
     });
   }
@@ -166,6 +167,7 @@ export function startNotificationConsumer({
   sqs,
   dependencies,
   idempotencyStore,
+  journal,
   pollIntervalMs = 500,
   logger = console,
 }) {
@@ -174,7 +176,7 @@ export function startNotificationConsumer({
   async function loop() {
     while (!stopped) {
       try {
-        await pollNotificationEvents(sqs, dependencies, idempotencyStore);
+        await pollNotificationEvents(sqs, dependencies, idempotencyStore, journal);
       } catch (error) {
         logger.error?.('svc-08 notification consumer poll failed', error);
         await setTimeout(pollIntervalMs);

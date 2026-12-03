@@ -192,6 +192,14 @@ services:
       HOST: "0.0.0.0"
       SVC_05_PORT: "3005"
       HEALTH_PORT: "3005"
+      SVC_05_PG_HOST: postgres
+      SVC_05_PG_PORT: "5432"
+      SVC_05_PG_USER: ${SVC_05_PG_USER:-svc_05}
+      SVC_05_PG_DATABASE: ${SVC_05_PG_DATABASE:-svc_05}
+      LOCAL_SVC_05_PASSWORD: ${LOCAL_SVC_05_PASSWORD:-local-svc05-only}
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   svc-06:
     <<: *full-runtime
