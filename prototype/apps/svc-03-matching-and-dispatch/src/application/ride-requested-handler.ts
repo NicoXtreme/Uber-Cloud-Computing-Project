@@ -1,5 +1,6 @@
 import type { AvailabilityStore } from '../infrastructure/redis-availability-store.js';
 import type { OfferStore } from '../infrastructure/redis-offer-store.js';
+import type { createLocalSqs } from '../infrastructure/local-events.js';
 
 export interface RideRequestedEvent {
   schemaVersion: string;
@@ -21,6 +22,8 @@ export interface RideRequestedEvent {
 export interface RideRequestedHandlerDeps {
   readonly availability: AvailabilityStore;
   readonly offers: OfferStore;
+  readonly sqs?: ReturnType<typeof createLocalSqs>;
+  readonly publish?: (event: unknown) => Promise<void>;
   readonly isProcessed?: (eventId: string) => Promise<boolean>;
   readonly markProcessed?: (eventId: string) => Promise<void>;
   readonly offerTtlSeconds?: number;

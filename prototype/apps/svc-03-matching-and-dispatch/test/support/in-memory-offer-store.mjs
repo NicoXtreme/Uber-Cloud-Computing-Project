@@ -17,7 +17,7 @@ export class InMemoryOfferStore {
     return this.clean(offer);
   }
 
-  clean(o) { const { expiresAtMs: _skip, ...r } = o; return r; } // eslint-disable-line @typescript-eslint/no-unused-vars
+  clean(o) { const { expiresAtMs: _expiresAtMs, ...r } = o; void _expiresAtMs; return r; }
 
   async get(offerId) {
     const o = this.offers.get(offerId);

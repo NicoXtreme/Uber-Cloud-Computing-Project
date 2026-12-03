@@ -51,10 +51,10 @@ export function createLocalSqs(endpoint: string) {
   };
 }
 
-export async function publishLocalEvent(sqs: ReturnType<typeof createLocalSqs>, event: Record<string, unknown>) {
+export async function publishLocalEvent(sqs: ReturnType<typeof createLocalSqs>, event: unknown) {
+  const { eventType, type } = (event as { eventType?: string; type?: string }) ?? {};
   const message = JSON.stringify(event);
-  const eventType = String(event['eventType'] ?? event['type'] ?? '');
-  const copies = await Promise.allSettled(queuesFor(eventType).map(async (QueueName) => {
+  const copies = await Promise.allSettled(queuesFor(eventType ?? type ?? '').map(async (QueueName) => {
     const { QueueUrl } = await sqs('GetQueueUrl', { QueueName });
     const { MessageId } = await sqs('SendMessage', { QueueUrl, MessageBody: message });
     if (!MessageId) throw new Error('Local SQS did not acknowledge the copy.');

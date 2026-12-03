@@ -38,7 +38,7 @@ async function main() {
         await client.query(sql);
         await client.query('INSERT INTO schema_migrations (name) VALUES ($1)', [name]);
         await client.query('COMMIT');
-        console.info(`applied ${name}`);
+        process.stdout.write(`applied ${name}\n`);
       } catch (error) {
         await client.query('ROLLBACK');
         throw error;
@@ -50,6 +50,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(error);
+  process.stderr.write(`${error?.message ?? error}\n`);
   process.exitCode = 1;
 });

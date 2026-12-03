@@ -14,7 +14,7 @@ test('GET /v1/candidates ranks nearby drivers by distance with stable tie-break 
   const server = app.listen(0);
   const { port } = server.address();
   try {
-    const res = await fetch(`http://127.0.0.1:${port}/v1/candidates?latitude=4.6097&longitude=-74.0817&radiusKm=5&limit=3`);
+    const res = await globalThis.fetch(`http://127.0.0.1:${port}/v1/candidates?latitude=4.6097&longitude=-74.0817&radiusKm=5&limit=3`);
     assert.equal(res.status, 200);
     const body = await res.json();
     assert.deepEqual(body.candidates.map((c) => c.driverId), ['driver-a', 'driver-b', 'driver-c']);

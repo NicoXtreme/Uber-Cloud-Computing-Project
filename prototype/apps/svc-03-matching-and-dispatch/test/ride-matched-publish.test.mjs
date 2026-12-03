@@ -15,7 +15,7 @@ test('accept publishes correlated RideMatched event', async () => {
   const server = app.listen(0);
   const { port } = server.address();
   try {
-    const res = await fetch(`http://127.0.0.1:${port}/v1/offers/offer-1/accept`, {
+    const res = await globalThis.fetch(`http://127.0.0.1:${port}/v1/offers/offer-1/accept`, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ driverId: 'driver-1' }),
     });
     assert.equal(res.status, 200);

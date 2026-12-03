@@ -17,9 +17,12 @@ const OFFER_KEY = (id: string) => `dispatch:offer:${id}`;
 const DRIVER_CURRENT_OFFER = (driverId: string) => `dispatch:driver:${driverId}:current-offer`;
 const DRIVER_ASSIGNMENT = (driverId: string) => `dispatch:driver:${driverId}:assignment`;
 
-function cleanOffer(offer: Record<string, unknown>): DispatchOffer {
-  const { expiresAtMs: _skip, ...rest } = offer; // eslint-disable-line @typescript-eslint/no-unused-vars
-  return rest as unknown as DispatchOffer;
+type StoredOffer = { -readonly [K in keyof DispatchOffer]: DispatchOffer[K] } & { expiresAtMs?: number };
+
+function cleanOffer(offer: StoredOffer): DispatchOffer {
+  const { expiresAtMs: _expiresAtMs, ...rest } = offer;
+  void _expiresAtMs;
+  return rest as DispatchOffer;
 }
 
 const ACCEPT_LUA = `
@@ -115,12 +118,12 @@ export class RedisOfferStore implements OfferStore {
     return this.materializeExpiry(offerId, JSON.parse(raw));
   }
 
-  private async materializeExpiry(offerId: string, offer: Record<string, unknown>): Promise<DispatchOffer> {
-    if (offer['status'] === 'pending' && typeof offer['expiresAtMs'] === 'number' && offer['expiresAtMs'] <= this.now().getTime()) {
-      offer['status'] = 'expired';
-      offer['updatedAt'] = this.now().toISOString();
-      await this.client.set(OFFER_KEY(offerId), JSON.stringify(offer), { KEEPTTL: true } as Parameters<typeof this.client.set>[2]);
-      await this.client.del(DRIVER_CURRENT_OFFER(offer['driverId'] as string));
+  private async materializeExpiry(offerId: string, offer: StoredOffer): Promise<DispatchOffer> {
+    if (offer.status === 'pending' && typeof offer.expiresAtMs === 'number' && offer.expiresAtMs <= this.now().getTime()) {
+      offer.status = 'expired';
+      offer.updatedAt = this.now().toISOString();
+      await this.client.set(OFFER_KEY(offerId), JSON.stringify(offer), { KEEPTTL: true } as unknown as never);
+      await this.client.del(DRIVER_CURRENT_OFFER(offer.driverId));
     }
     return cleanOffer(offer);
   }

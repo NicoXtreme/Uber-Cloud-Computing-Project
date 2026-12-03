@@ -2,7 +2,7 @@ import { Router } from 'express';
 import type { Request } from 'express';
 import { DispatchHttpError, type DispatchResponse } from './errors.js';
 import type { OfferStore } from '../infrastructure/redis-offer-store.js';
-import { buildRideMatchedEvent, publishLocalEvent } from '../infrastructure/local-events.js';
+import { buildRideMatchedEvent, createLocalSqs, publishLocalEvent } from '../infrastructure/local-events.js';
 
 function asString(value: string | string[] | undefined): string {
   return Array.isArray(value) ? value[0] ?? '' : value ?? '';
@@ -10,15 +10,15 @@ function asString(value: string | string[] | undefined): string {
 
 export interface OfferRoutesDeps {
   readonly store: OfferStore;
-  readonly sqs?: ReturnType<typeof import('../infrastructure/local-events.js').createLocalSqs>;
-  readonly publish?: (event: Record<string, unknown>) => Promise<void>;
+  readonly sqs?: ReturnType<typeof createLocalSqs>;
+  readonly publish?: (event: unknown) => Promise<void>;
   readonly getRequestContext?: (rideRequestId: string) => Promise<{ riderId: string; correlationId: string; causationId?: string; quoteId?: string } | null>;
 }
 
 export function createOfferRouter(deps: OfferRoutesDeps): Router {
   const router = Router();
   const sqs = deps.sqs;
-  const publish = deps.publish ?? (sqs ? (e: Record<string, unknown>) => publishLocalEvent(sqs, e) : async () => undefined);
+  const publish = deps.publish ?? (sqs ? (e: unknown) => publishLocalEvent(sqs, e) : async () => undefined);
 
   router.get('/drivers/:driverId/offers/current', async (request: Request, response: DispatchResponse) => {
     const driverId = asString(request.params.driverId);
