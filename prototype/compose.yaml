@@ -198,6 +198,10 @@ services:
       SVC_06_PG_HOST: postgres
       SVC_06_PG_PORT: "5432"
       LOCAL_SVC_06_PASSWORD: ${LOCAL_SVC_06_PASSWORD:-local-svc06-only}
+      SQS_ENDPOINT: http://elasticmq:9324/
+      SVC_06_BASE_FARE_MINOR: ${SVC_06_BASE_FARE_MINOR:-5000}
+      SVC_06_RATE_PER_SECOND_MINOR: ${SVC_06_RATE_PER_SECOND_MINOR:-100}
+      SVC_06_CURRENCY: ${SVC_06_CURRENCY:-COP}
     depends_on:
       postgres:
         condition: service_healthy
