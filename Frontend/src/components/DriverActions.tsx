@@ -20,7 +20,7 @@ type DriverActionsProps = {
 };
 
 function isPickupDone(status: TripStatus): boolean {
-  return status === 'picked_up' || status === 'completed';
+  return status === 'in_progress' || status === 'completed';
 }
 function isCompleteDone(status: TripStatus): boolean {
   return status === 'completed';
@@ -65,9 +65,9 @@ export function DriverActions({
 }: DriverActionsProps) {
   const pickupDone = isPickupDone(trip.status);
   const completeDone = isCompleteDone(trip.status);
-  const pickupEnabled = !readOnly && trip.status === 'matched';
-  const locationEnabled = !readOnly && trip.status === 'picked_up';
-  const completeEnabled = !readOnly && trip.status === 'picked_up';
+  const pickupEnabled = !readOnly && trip.status === 'en_route_to_pickup';
+  const locationEnabled = !readOnly && trip.status === 'in_progress';
+  const completeEnabled = !readOnly && trip.status === 'in_progress';
 
   return (
     <Card>
@@ -108,7 +108,7 @@ export function DriverActions({
             action={
               readOnly ? (
                 <span className="text-xs text-muted-foreground">
-                  {trip.status === 'picked_up' ? 'En curso' : completeDone ? 'Hecho' : 'Pendiente'}
+                  {trip.status === 'in_progress' ? 'En curso' : completeDone ? 'Hecho' : 'Pendiente'}
                 </span>
               ) : (
                 <Button

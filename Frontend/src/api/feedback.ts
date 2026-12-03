@@ -34,9 +34,10 @@ export type UserRatingSummary = {
   ratingsCount: number;
 };
 
-export function getUserRatingSummary(userId: string): Promise<UserRatingSummary> {
+export function getUserRatingSummary(userId: string, token: string): Promise<UserRatingSummary> {
   return apiFetch<UserRatingSummary>(
     `/api/svc-07/v1/users/${encodeURIComponent(userId)}/rating-summary`,
+    { token },
   );
 }
 

@@ -120,13 +120,15 @@ export default function TripDetailsPage() {
     setBusy('location');
     try {
       const jitter = () => Math.random() * 0.001;
+      // why: svc-04 trip shape does not currently echo pickup — use Bogotá centre as the demo anchor.
+      const anchor = trip.pickup ?? { latitude: 4.6097, longitude: -74.0817 };
       await sendTripLocation({
         tripId: trip.id,
         token,
         correlationId,
         position: {
-          latitude: trip.pickup.latitude + jitter(),
-          longitude: trip.pickup.longitude + jitter(),
+          latitude: anchor.latitude + jitter(),
+          longitude: anchor.longitude + jitter(),
         },
         recordedAt: new Date().toISOString(),
       });

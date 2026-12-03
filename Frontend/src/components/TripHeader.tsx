@@ -5,15 +5,15 @@ import { SupportDialog } from '@/components/SupportDialog';
 import type { Trip, TripStatus } from '@/api/trips';
 
 const STATUS_LABEL: Record<TripStatus, string> = {
-  matched: 'Conductor en camino',
-  picked_up: 'En viaje',
+  en_route_to_pickup: 'Conductor en camino',
+  in_progress: 'En viaje',
   completed: 'Completado',
   cancelled: 'Cancelado',
 };
 
 const STATUS_VARIANT: Record<TripStatus, 'default' | 'secondary' | 'destructive' | 'outline'> = {
-  matched: 'default',
-  picked_up: 'secondary',
+  en_route_to_pickup: 'default',
+  in_progress: 'secondary',
   completed: 'outline',
   cancelled: 'destructive',
 };

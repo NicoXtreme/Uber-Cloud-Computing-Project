@@ -1,19 +1,23 @@
 import { ApiError, apiFetch } from '@/api/client';
 import type { GeoPoint } from '@/api/rides';
 
-export type TripStatus = 'matched' | 'picked_up' | 'completed' | 'cancelled';
+export type TripStatus =
+  | 'en_route_to_pickup'
+  | 'in_progress'
+  | 'completed'
+  | 'cancelled';
 
 export type Trip = {
   id: string;
-  rideRequestId: string;
+  rideRequestId?: string;
   riderId: string;
   driverId: string;
   status: TripStatus;
-  pickup: GeoPoint;
-  destination: GeoPoint;
-  createdAt: string;
-  updatedAt: string;
-  revision: number;
+  pickup?: GeoPoint;
+  destination?: GeoPoint;
+  createdAt?: string;
+  updatedAt?: string;
+  revision?: number;
 };
 
 export type TripLocationSample = {

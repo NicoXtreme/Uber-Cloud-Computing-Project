@@ -1,12 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
 import { Badge } from '@/components/ui/badge';
 import { getUserRatingSummary } from '@/api/feedback';
+import { useSession } from '@/session/useSession';
 
 export function DriverRatingBadge({ userId }: { userId: string }) {
+  const { session } = useSession();
+  const token = session?.accessToken ?? '';
   const query = useQuery({
     queryKey: ['rating-summary', userId],
-    queryFn: () => getUserRatingSummary(userId),
-    enabled: !!userId,
+    queryFn: () => getUserRatingSummary(userId, token),
+    enabled: !!userId && !!token,
     staleTime: 30_000,
   });
 

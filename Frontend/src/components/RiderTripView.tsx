@@ -50,11 +50,15 @@ export function RiderTripView({ trip, latestLocation }: RiderTripViewProps) {
         <div className="grid grid-cols-2 gap-2">
           <span className="text-muted-foreground">Recogida</span>
           <span className="text-right font-mono">
-            {formatCoord(trip.pickup.latitude)}, {formatCoord(trip.pickup.longitude)}
+            {trip.pickup
+              ? `${formatCoord(trip.pickup.latitude)}, ${formatCoord(trip.pickup.longitude)}`
+              : '—'}
           </span>
           <span className="text-muted-foreground">Destino</span>
           <span className="text-right font-mono">
-            {formatCoord(trip.destination.latitude)}, {formatCoord(trip.destination.longitude)}
+            {trip.destination && (trip.destination.latitude !== 0 || trip.destination.longitude !== 0)
+              ? `${formatCoord(trip.destination.latitude)}, ${formatCoord(trip.destination.longitude)}`
+              : '—'}
           </span>
         </div>
         <div className="border-t border-border pt-3">
