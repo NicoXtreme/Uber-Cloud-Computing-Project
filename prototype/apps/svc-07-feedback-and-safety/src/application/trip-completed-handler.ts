@@ -1,7 +1,31 @@
 import { randomUUID } from 'node:crypto';
-import { EVENT_SCHEMA_VERSION } from '../../../../packages/contracts/dist/index.js';
-import type { TripCompletedPayload, SafetyIncidentReportedPayload } from '../../../../packages/contracts/dist/index.js';
 import type { CompletedTripStore } from '../domain/completed-trip-store.js';
+
+const EVENT_SCHEMA_VERSION = '1.0' as const;
+
+export type TripCompletedPayload = Readonly<{
+  tripId: string;
+  rideRequestId: string;
+  riderId: string;
+  driverId: string;
+  completedAt: string;
+  distanceMeters: number;
+  durationSeconds: number;
+  finalFare: Readonly<{ amountMinor: number; currency: string }>;
+  paymentMode: 'card' | 'cash';
+}>;
+
+export type SafetyIncidentReportedPayload = Readonly<{
+  incidentId: string;
+  tripId: string;
+  reporterId: string;
+  reporterRole: 'rider' | 'driver';
+  subjectUserId?: string;
+  severity: 'low' | 'medium' | 'high' | 'critical';
+  category: string;
+  description: string;
+  reportedAt: string;
+}>;
 
 export type TripCompletedEvent = Readonly<{
   schemaVersion: string;
