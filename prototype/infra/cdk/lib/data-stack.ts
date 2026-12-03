@@ -30,6 +30,7 @@ export class DataStack extends cdk.Stack {
   public readonly database: rds.DatabaseInstance;
   public readonly databaseSecret: secretsmanager.ISecret;
   public readonly databaseSecurityGroup: ec2.SecurityGroup;
+  public readonly jwtSecret: secretsmanager.ISecret;
   public readonly tables: Record<string, dynamodb.Table> = {};
   public readonly queues: Record<string, sqs.Queue> = {};
   public readonly deadLetterQueues: Record<string, sqs.Queue> = {};
@@ -38,6 +39,8 @@ export class DataStack extends cdk.Stack {
     super(scope, id, props);
 
     const config = props.config ?? defaultConfig;
+    const isDemo = config.envName === 'demo';
+    const statefulRemoval = isDemo ? cdk.RemovalPolicy.DESTROY : cdk.RemovalPolicy.RETAIN;
 
     this.databaseSecurityGroup = new ec2.SecurityGroup(this, 'DatabaseSecurityGroup', {
       vpc: props.vpc,
@@ -105,7 +108,7 @@ export class DataStack extends cdk.Stack {
         pointInTimeRecoverySpecification: {
           pointInTimeRecoveryEnabled: config.dynamodb.pointInTimeRecovery,
         },
-        removalPolicy: cdk.RemovalPolicy.RETAIN,
+        removalPolicy: statefulRemoval,
       });
 
       this.tables[definition.key] = table;
@@ -179,6 +182,25 @@ export class DataStack extends cdk.Stack {
       value: this.databaseSecurityGroup.securityGroupId,
       description: 'Security group attached to the RDS instance.',
       exportName: `${config.envName}-rds-security-group-id`,
+    });
+
+    // JWT signing secret shared by svc-01 (issuer) and svc-02/04/06/07 (verifiers).
+    // Generated at deploy time so it never lives in the repo.
+    this.jwtSecret = new secretsmanager.Secret(this, 'JwtSigningSecret', {
+      secretName: `${config.envName}/svc-01/jwt-signing`,
+      description: 'Shared HMAC secret used by svc-01 to sign JWTs and by the rest of the services to verify them.',
+      generateSecretString: {
+        passwordLength: 64,
+        excludePunctuation: true,
+        includeSpace: false,
+      },
+      removalPolicy: isDemo ? cdk.RemovalPolicy.DESTROY : cdk.RemovalPolicy.RETAIN,
+    });
+
+    new cdk.CfnOutput(this, 'JwtSecretArn', {
+      value: this.jwtSecret.secretArn,
+      description: 'Secrets Manager secret with the shared JWT signing key.',
+      exportName: `${config.envName}-jwt-secret-arn`,
     });
   }
 }

@@ -59,6 +59,7 @@ export class IamStack extends cdk.Stack {
           },
         ],
         removalPolicy: cdk.RemovalPolicy.DESTROY,
+        emptyOnDelete: config.envName === 'demo',
       });
     }
 

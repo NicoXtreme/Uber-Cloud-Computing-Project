@@ -44,6 +44,7 @@ export class ApiStack extends cdk.Stack {
 
     const config = props.config ?? defaultConfig;
     const { vpc, iamStack, dataStack, loggingStack } = props;
+    const isDemo = config.envName === 'demo';
 
     this.cluster = new ecs.Cluster(this, 'FargateCluster', {
       vpc,
@@ -102,7 +103,13 @@ export class ApiStack extends cdk.Stack {
     // so it does not create a stack cycle.
     dataStack.databaseSecret.grantRead(iamStack.executionRole);
 
-    SERVICES.forEach((service, index) => {
+    SERVICES.forEach((baseService, index) => {
+      // Demo profile: force every service to the smallest Fargate task size and a
+      // single replica so the whole backend fits inside a 6 vCPU Fargate quota
+      // and stays well under USD 0.50 per hour.
+      const service = isDemo
+        ? { ...baseService, cpu: 256, memoryLimitMiB: 512, desiredCount: 1 }
+        : baseService;
       const taskRole = iamStack.taskRoles[service.name];
       if (!taskRole) {
         throw new Error(`Missing IAM task role for ${service.name}.`);
@@ -135,7 +142,9 @@ export class ApiStack extends cdk.Stack {
         ENVIRONMENT: config.envName,
         SERVICE_NAME: service.name,
         PORT: String(service.port),
+        HOST: '0.0.0.0',
         LOG_LEVEL: config.ecs.logLevel,
+        SVC_01_JWT_ISSUER: 'svc-01',
       };
 
       for (const tableKey of service.tableKeys) {
@@ -150,12 +159,14 @@ export class ApiStack extends cdk.Stack {
         environment.DB_NAME = config.rds.databaseName;
       }
 
-      const secrets: Record<string, ecs.Secret> | undefined = service.database
-        ? {
-            DB_USERNAME: ecs.Secret.fromSecretsManager(dataStack.databaseSecret, 'username'),
-            DB_PASSWORD: ecs.Secret.fromSecretsManager(dataStack.databaseSecret, 'password'),
-          }
-        : undefined;
+      const secrets: Record<string, ecs.Secret> = {
+        SVC_01_JWT_SECRET: ecs.Secret.fromSecretsManager(dataStack.jwtSecret),
+      };
+      if (service.database) {
+        secrets.DB_USERNAME = ecs.Secret.fromSecretsManager(dataStack.databaseSecret, 'username');
+        secrets.DB_PASSWORD = ecs.Secret.fromSecretsManager(dataStack.databaseSecret, 'password');
+      }
+      dataStack.jwtSecret.grantRead(taskRole);
 
       taskDefinition.addContainer('app', {
         image: ecs.ContainerImage.fromEcrRepository(repository, config.ecs.imageTag),
@@ -214,10 +225,11 @@ export class ApiStack extends cdk.Stack {
         vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS },
         securityGroups: [serviceSecurityGroup],
         platformVersion: ecs.FargatePlatformVersion.LATEST,
-        minHealthyPercent: 100,
-        maxHealthyPercent: 200,
+        minHealthyPercent: isDemo ? 0 : 100,
+        maxHealthyPercent: isDemo ? 100 : 200,
         circuitBreaker: { enable: true, rollback: true },
         healthCheckGracePeriod: cdk.Duration.seconds(60),
+        enableExecuteCommand: isDemo,
       });
       this.services[service.name] = fargateService;
 
