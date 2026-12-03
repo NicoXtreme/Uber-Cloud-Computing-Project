@@ -1,0 +1,20 @@
+[
+    {
+        "channel": "email",
+        "status": "delivered",
+        "template": "payment-captured-v1",
+        "correlationId": "e2e-090e226a-2bf9-4b91-a8c3-418b4e2de825"
+    },
+    {
+        "channel": "email",
+        "status": "delivered",
+        "template": "trip-completed-v1",
+        "correlationId": "e2e-090e226a-2bf9-4b91-a8c3-418b4e2de825"
+    },
+    {
+        "channel": "email",
+        "status": "delivered",
+        "template": "ride-matched-v1",
+        "correlationId": "e2e-090e226a-2bf9-4b91-a8c3-418b4e2de825"
+    }
+]

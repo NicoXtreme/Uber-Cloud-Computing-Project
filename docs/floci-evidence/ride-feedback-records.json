@@ -1,0 +1,16 @@
+[
+    {
+        "tripId": "trip_b6e3f392-6adf-43f6-96b5-7cc1d9886810",
+        "score": null,
+        "category": "safety",
+        "status": "open",
+        "recordType": "safety_incident"
+    },
+    {
+        "tripId": "trip_b6e3f392-6adf-43f6-96b5-7cc1d9886810",
+        "score": "5",
+        "category": null,
+        "status": null,
+        "recordType": "trip_rating"
+    }
+]

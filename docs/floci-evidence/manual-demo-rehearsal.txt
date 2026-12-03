@@ -1,0 +1,80 @@
+Correlation ID: demo-303b3442-1788-4fab-8d09-d08e67b8b3c4
+04 GET /health/ready -> 200
+07 GET /health/ready -> 200
+03 GET /health/ready -> 200
+02 GET /health/ready -> 200
+08 GET /health/ready -> 200
+05 GET /health/ready -> 200
+01 GET /health/ready -> 200
+06 GET /health/ready -> 200
+gateway POST /v1/ride-requests -> 401
+01 POST /v1/auth/register -> 201
+01 POST /v1/auth/login -> 200
+Rider ID: 8553f97b-b073-4979-ba71-1c8d53d8874a
+08 PUT /v1/users/8553f97b-b073-4979-ba71-1c8d53d8874a/notification-preferences -> 200
+08 GET /v1/users/8553f97b-b073-4979-ba71-1c8d53d8874a/notification-preferences -> 200
+01 POST /v1/auth/login -> 200
+Approved demo driver: 77e002ce-7735-49b0-b973-1ac599f751e0
+05 GET /v1/estimates?pickupLat=4.6097&pickupLng=-74.0817&destinationLat=4.65&destinationLng=-74.08&serviceType=standard -> 200
+{
+  quoteId: 'quote_bc40176ed1b9',
+  fare: { amountMinor: 1219507, currency: 'COP' },
+  etaSeconds: 673,
+  expiresAt: '2026-12-03T15:20:10.602Z'
+}
+gateway POST /v1/ride-requests -> 201
+{
+  requestId: '891814f2-5794-415f-af21-3a4f5edd9375',
+  quoteId: 'quote_d9a8ee914310',
+  status: 'pending_confirmation',
+  correlationId: 'demo-303b3442-1788-4fab-8d09-d08e67b8b3c4'
+}
+03 PUT /v1/drivers/77e002ce-7735-49b0-b973-1ac599f751e0/availability -> 200
+02 POST /v1/ride-requests/891814f2-5794-415f-af21-3a4f5edd9375/confirm -> 200
+03 GET /v1/drivers/77e002ce-7735-49b0-b973-1ac599f751e0/offers/current -> 404
+03 GET /v1/drivers/77e002ce-7735-49b0-b973-1ac599f751e0/offers/current -> 404
+03 GET /v1/drivers/77e002ce-7735-49b0-b973-1ac599f751e0/offers/current -> 404
+03 GET /v1/drivers/77e002ce-7735-49b0-b973-1ac599f751e0/offers/current -> 200
+{
+  offerId: 'offer_891814f2-5794-415f-af21-3a4f5edd9375_77e002ce-7735-49b0-b973-1ac599f751e0',
+  rideRequestId: '891814f2-5794-415f-af21-3a4f5edd9375',
+  driverId: '77e002ce-7735-49b0-b973-1ac599f751e0'
+}
+03 POST /v1/offers/offer_891814f2-5794-415f-af21-3a4f5edd9375_77e002ce-7735-49b0-b973-1ac599f751e0/accept -> 200
+04 GET /v1/trips/trip_891814f2-5794-415f-af21-3a4f5edd9375 -> 200
+{
+  tripId: 'trip_891814f2-5794-415f-af21-3a4f5edd9375',
+  status: 'en_route_to_pickup'
+}
+04 POST /v1/trips/trip_891814f2-5794-415f-af21-3a4f5edd9375/pickup-confirmation -> 200
+04 POST /v1/trips/trip_891814f2-5794-415f-af21-3a4f5edd9375/complete -> 200
+{
+  tripId: 'trip_891814f2-5794-415f-af21-3a4f5edd9375',
+  status: 'completed'
+}
+08 GET /v1/internal/events?correlationId=demo-303b3442-1788-4fab-8d09-d08e67b8b3c4 -> 200
+08 GET /v1/internal/events?correlationId=demo-303b3442-1788-4fab-8d09-d08e67b8b3c4 -> 200
+┌─────────┬───────────────────┬──────────┬────────────────────────────────────────┬─────────────────────────────────────────────┐
+│ (index) │ type              │ source   │ eventId                                │ correlationId                               │
+├─────────┼───────────────────┼──────────┼────────────────────────────────────────┼─────────────────────────────────────────────┤
+│ 0       │ 'RideMatched'     │ 'svc-03' │ '0f1db968-cf70-406c-bf1c-2ff6b69cdafa' │ 'demo-303b3442-1788-4fab-8d09-d08e67b8b3c4' │
+│ 1       │ 'TripCompleted'   │ 'svc-04' │ '3a4e503b-4f15-4a7b-83a1-a30af3824b8f' │ 'demo-303b3442-1788-4fab-8d09-d08e67b8b3c4' │
+│ 2       │ 'PaymentCaptured' │ 'svc-06' │ '730cb6c3-523d-46c4-a1db-d73971d9a907' │ 'demo-303b3442-1788-4fab-8d09-d08e67b8b3c4' │
+└─────────┴───────────────────┴──────────┴────────────────────────────────────────┴─────────────────────────────────────────────┘
+08 GET /v1/users/8553f97b-b073-4979-ba71-1c8d53d8874a/notifications -> 200
+┌─────────┬─────────┬─────────────┬────────────────────────────┐
+│ (index) │ channel │ status      │ createdAt                  │
+├─────────┼─────────┼─────────────┼────────────────────────────┤
+│ 0       │ 'email' │ 'delivered' │ '2026-12-03T15:15:14.483Z' │
+│ 1       │ 'email' │ 'delivered' │ '2026-12-03T15:15:14.446Z' │
+│ 2       │ 'email' │ 'delivered' │ '2026-12-03T15:15:13.681Z' │
+└─────────┴─────────┴─────────────┴────────────────────────────┘
+07 POST /v1/trips/trip_891814f2-5794-415f-af21-3a4f5edd9375/ratings -> 201
+{
+  id: '4b9c8e69-d73f-4700-956e-c746b83fe83e',
+  tripId: 'trip_891814f2-5794-415f-af21-3a4f5edd9375',
+  score: 5
+}
+07 POST /v1/incidents -> 201
+07 GET /v1/incidents/abdbd0a0-f804-45ea-bb08-86add7c03046 -> 200
+03 PUT /v1/drivers/77e002ce-7735-49b0-b973-1ac599f751e0/availability -> 200

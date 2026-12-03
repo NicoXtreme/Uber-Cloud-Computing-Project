@@ -1,0 +1,4 @@
+                  trip_id                  |  status  | amount_minor | currency
+-------------------------------------------+----------+--------------+----------
+ trip_b6e3f392-6adf-43f6-96b5-7cc1d9886810 | captured |         5000 | COP
+(1 row)

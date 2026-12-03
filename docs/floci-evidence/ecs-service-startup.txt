@@ -1,0 +1,16 @@
+floci-aws-d4-floci-ecs-ecs-5de00c3f0e63465fbe197a1c59109801-svc-01
+2026-12-03T13:44:42.776527432Z SVC-01 listening on 0.0.0.0:3001
+floci-aws-d4-floci-ecs-ecs-898f575949b1420380e35abe6c1aaddd-svc-02
+2026-12-03T14:42:17.687454387Z SVC-02 listening on 0.0.0.0:3002
+floci-aws-d4-floci-ecs-ecs-53c5d086f4a2464d8c048589e06207a9-svc-03
+2026-12-03T14:45:42.025024184Z SVC-03 listening on 0.0.0.0:3003
+floci-aws-d4-floci-ecs-ecs-7d89323c7a5940978c6731f09ebde1d4-svc-04
+2026-12-03T13:45:18.023267399Z SVC-04 listening on 0.0.0.0:3004
+floci-aws-d4-floci-ecs-ecs-2d1d7d706e604cb7b08885e19ea80b82-svc-05
+2026-12-03T13:45:00.001397142Z SVC-05 listening on 0.0.0.0:3005
+floci-aws-d4-floci-ecs-ecs-14c0a07eda1b46f69d860e7d18bdf18a-svc-06
+2026-12-03T13:45:54.624289918Z SVC-06 listening on 0.0.0.0:3006
+floci-aws-d4-floci-ecs-ecs-82043b0dd600445a9c98e66b5c5271a3-svc-07
+2026-12-03T14:42:29.143233060Z SVC-07 listening on 0.0.0.0:3007
+floci-aws-d4-floci-ecs-ecs-8b65801f5cc54bb8bef9d198ac48842b-svc-08
+2026-12-03T14:42:35.029156324Z SVC-08 listening on 0.0.0.0:3008
