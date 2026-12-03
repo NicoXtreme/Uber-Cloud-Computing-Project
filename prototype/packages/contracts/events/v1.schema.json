@@ -299,7 +299,10 @@
         },
         "driverId": {
           "$ref": "#/$defs/resourceId"
-        }
+        },
+        "tripId": { "$ref": "#/$defs/resourceId" },
+        "pickup": { "$ref": "#/$defs/coordinate" },
+        "destination": { "$ref": "#/$defs/coordinate" }
       },
       "additionalProperties": false
     },
@@ -412,6 +415,15 @@
         "cancelledAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "cancelledBy": {
+          "type": "string",
+          "enum": ["rider", "driver", "system"]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
         }
       },
       "additionalProperties": false

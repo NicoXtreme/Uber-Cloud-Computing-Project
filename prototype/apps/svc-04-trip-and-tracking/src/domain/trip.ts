@@ -11,17 +11,20 @@ export type NewTrip = Readonly<{
   id: string;
   riderId: string;
   driverId: string;
-  destination: Coordinate;
+  destination?: Coordinate;
   rideRequestId?: string;
   pickup?: Coordinate;
+  matchedEventId?: string;
 }>;
 
 export type TripState = NewTrip & Readonly<{
+  destination: Coordinate;
   status: TripStatus;
   createdAt: string;
   updatedAt: string;
   cancellationReason?: string;
   revision: number;
+  matchedEventId?: string;
 }>;
 
 export type TripTransition =
@@ -145,6 +148,9 @@ export function restoreTrip(stored: unknown): TripState {
     updatedAt,
     ...(reason === undefined ? {} : { cancellationReason: reason }),
     revision: nonNegativeInteger(value.revision, 'revision'),
+    ...(typeof value.matchedEventId === 'string'
+      ? { matchedEventId: value.matchedEventId }
+      : {}),
   };
 }
 
@@ -152,6 +158,7 @@ export function createTrip(input: NewTrip, now = new Date()): TripState {
   const createdAt = fromClock(now);
   return restoreTrip({
     ...input,
+    destination: input.destination ?? { latitude: 0, longitude: 0 },
     status: 'en_route_to_pickup',
     createdAt,
     updatedAt: createdAt,

@@ -26,6 +26,8 @@ Owns trip lifecycle and location telemetry in DynamoDB Local. Trip state is stor
 - Concurrent incompatible transitions are rejected using DynamoDB conditional expressions on `revision` and `#status`.
 - Repeated locations with the same trip and timestamp are rejected; route pages are returned in ascending timestamp order.
 - `simulateTrajectory` generates deterministic local points from a start coordinate, destination and fixed start time.
+- `RideMatched` messages create one deterministic trip per ride request; duplicate matches preserve the original trip.
+- Trip lifecycle transitions store `TripStarted`, `TripCompleted`, or `TripCancelled` in the DynamoDB outbox with the HTTP correlation ID. The outbox publisher retries until every local subscriber acknowledges delivery.
 
 ## Checks
 
