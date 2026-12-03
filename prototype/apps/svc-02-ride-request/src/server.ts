@@ -29,10 +29,22 @@ void (async () => {
     const client = createRideRequestDocumentClient();
     const repository = new DynamoDbRideRequestRepository(client);
     let active = true;
+    let pollingInFlight = false;
+    let publishingInFlight = false;
     const timer = setInterval(() => {
       if (!active) return;
-      void pollMatchingOutcomes(sqs, repository).catch(() => undefined);
-      void publishPendingRideEvents(client, sqs).catch(() => undefined);
+      if (!pollingInFlight) {
+        pollingInFlight = true;
+        void pollMatchingOutcomes(sqs, repository)
+          .catch((error: unknown) => { console.warn('SVC-02 pollMatchingOutcomes failed', error); })
+          .finally(() => { pollingInFlight = false; });
+      }
+      if (!publishingInFlight) {
+        publishingInFlight = true;
+        void publishPendingRideEvents(client, sqs)
+          .catch((error: unknown) => { console.warn('SVC-02 publishPendingRideEvents failed', error); })
+          .finally(() => { publishingInFlight = false; });
+      }
     }, 1000);
     timer.unref?.();
     stopPolling = () => { active = false; clearInterval(timer); client.destroy(); };

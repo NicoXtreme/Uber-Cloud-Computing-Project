@@ -18,12 +18,16 @@ function base64UrlFromBuffer(buffer: Buffer): string {
 export function createSharedJwtVerifier(options: {
   secret?: string;
   issuer?: string;
-  expectedType?: string;
+  expectedType?: string | readonly string[];
   now?: () => Date;
 } = {}): (token: string) => Promise<VerifiedIdentity | null> {
   const secret = options.secret ?? process.env.SVC_01_JWT_SECRET;
   const issuer = options.issuer ?? process.env.SVC_01_JWT_ISSUER ?? 'svc-01';
-  const expectedType = options.expectedType ?? 'access';
+  const allowedTypes = new Set(
+    typeof options.expectedType === 'string'
+      ? [options.expectedType]
+      : options.expectedType ?? ['access', 'service'],
+  );
   const now = options.now ?? (() => new Date());
 
   if (typeof secret !== 'string' || secret.length < 32) {
@@ -44,11 +48,13 @@ export function createSharedJwtVerifier(options: {
     if (!timingSafeEqual(expectedBuf, actualBuf)) return null;
     let payload: Record<string, unknown>;
     try {
-      payload = JSON.parse(base64UrlDecode(payloadSegment).toString('utf8'));
+      const parsed: unknown = JSON.parse(base64UrlDecode(payloadSegment).toString('utf8'));
+      if (typeof parsed !== 'object' || parsed === null) return null;
+      payload = parsed as Record<string, unknown>;
     } catch {
       return null;
     }
-    if (payload.typ !== expectedType) return null;
+    if (typeof payload.typ !== 'string' || !allowedTypes.has(payload.typ)) return null;
     if (payload.iss !== issuer) return null;
     if (typeof payload.exp !== 'number' || payload.exp * 1000 <= now().getTime()) return null;
     if (typeof payload.sub !== 'string' || typeof payload.role !== 'string') return null;

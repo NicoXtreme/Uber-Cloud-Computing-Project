@@ -6,8 +6,9 @@ let schema = null;
 try {
   ({ validatePayload } = await import('../../../packages/contracts/scripts/openapi.mjs'));
   schema = JSON.parse(await readFile(new URL('../../../packages/contracts/events/v1.schema.json', import.meta.url), 'utf8'));
-} catch {
-  // Schema validation unavailable (contracts dev-deps not installed); fall back to shape check.
+} catch (error) {
+  if (error?.code !== 'ERR_MODULE_NOT_FOUND' && error?.code !== 'ENOENT' && error?.code !== 'MODULE_NOT_FOUND') throw error;
+  console.warn('[svc-02 matching-consumer] schema validation disabled; falling back to shape check', { code: error.code });
 }
 const outcomes = new Map([['RideMatched', 'matched'], ['NoDriverFound', 'no_driver_found']]);
 
@@ -15,7 +16,7 @@ export async function applyMatchingOutcome(repository, event) {
   const status = outcomes.get(event?.type);
   if (!status) return 'invalid';
   if (validatePayload && schema && !validatePayload(schema, event).valid) return 'invalid';
-  if (!event?.data?.requestId || !event?.data?.riderId) return 'invalid';
+  if (typeof event?.data?.requestId !== 'string' || typeof event?.data?.riderId !== 'string') return 'invalid';
 
   const { requestId, riderId } = event.data;
   const ride = await repository.findById(requestId);

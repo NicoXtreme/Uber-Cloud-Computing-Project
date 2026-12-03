@@ -9,8 +9,9 @@ try {
     new URL('../../../packages/contracts/events/v1.schema.json', import.meta.url),
     'utf8',
   ));
-} catch {
-  // Schema validation unavailable (contracts dev-deps not installed); fall back to shape check.
+} catch (error) {
+  if (error?.code !== 'ERR_MODULE_NOT_FOUND' && error?.code !== 'ENOENT' && error?.code !== 'MODULE_NOT_FOUND') throw error;
+  console.warn('[svc-04 matched-trip-consumer] schema validation disabled; falling back to shape check', { code: error.code });
 }
 
 export function matchedTripId(requestId) {
@@ -20,7 +21,9 @@ export function matchedTripId(requestId) {
 export async function applyRideMatched(repository, event) {
   if (event?.type !== 'RideMatched' || event.source !== 'svc-03') return 'invalid';
   if (validatePayload && schema && !validatePayload(schema, event).valid) return 'invalid';
-  if (!event?.data?.requestId || !event?.data?.riderId || !event?.data?.driverId) return 'invalid';
+  if (typeof event?.data?.requestId !== 'string' ||
+      typeof event?.data?.riderId !== 'string' ||
+      typeof event?.data?.driverId !== 'string') return 'invalid';
 
   const { requestId, riderId, driverId } = event.data;
   const tripId = typeof event.data.tripId === 'string'

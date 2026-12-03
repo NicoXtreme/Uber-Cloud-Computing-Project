@@ -1,6 +1,9 @@
 import { ScanCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import { publishLocalEvent } from '../../../infra/local/elasticmq/routing.mjs';
-import { rideRequestTable } from '../dist/infrastructure/dynamodb-ride-request-repository.js';
+
+// Kept in sync with rideRequestTable in src/infrastructure/dynamodb-ride-request-repository.ts.
+// Hardcoded here so this module does not depend on the TS build output (dist/).
+const rideRequestTable = 'svc-02-ride-requests';
 
 export async function publishPendingRideEvents(client, sqs) {
   let cursor;

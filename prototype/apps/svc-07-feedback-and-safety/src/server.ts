@@ -12,7 +12,13 @@ const port = Number(process.env.SVC_07_PORT ?? 3007);
 
 const documentClient = createRatingDocumentClient();
 const completedStore = new InMemoryCompletedTripStore();
+if (!process.env.SVC_01_JWT_SECRET && process.env.NODE_ENV === 'production') {
+  throw new Error('SVC_01_JWT_SECRET is required in production for authenticated routes.');
+}
 const verifyBearerToken = process.env.SVC_01_JWT_SECRET ? createSharedJwtVerifier() : undefined;
+if (!verifyBearerToken) {
+  console.warn('SVC-07 starting without JWT verification; authenticated routes will accept unverified requests.');
+}
 
 const app = createApp({
   ratings: new DynamoDbTripRatingRepository(documentClient),
