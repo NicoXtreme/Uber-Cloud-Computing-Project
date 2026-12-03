@@ -16,6 +16,7 @@ export interface AppDependencies {
   readonly isDriverEligible?: (driverId: string) => Promise<boolean>;
   readonly publishEvent?: (event: unknown) => Promise<void>;
   readonly getRequestContext?: (rideRequestId: string) => Promise<{ riderId: string; correlationId: string; causationId?: string; quoteId?: string } | null>;
+  readonly rematch?: (rideRequestId: string, rejectedDriverId: string) => Promise<void>;
 }
 
 export function createApp(dependencies: AppDependencies = {}) {
@@ -43,6 +44,7 @@ export function createApp(dependencies: AppDependencies = {}) {
       store: dependencies.offerStore,
       publish: dependencies.publishEvent,
       getRequestContext: dependencies.getRequestContext,
+      rematch: dependencies.rematch,
     }));
   }
   app.use(sendDispatchError);

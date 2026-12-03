@@ -1,0 +1,46 @@
+TAP version 13
+# [e2e] waiting for all services to be healthy
+# [e2e:rejection] 1/8 generating test accounts
+# [e2e:rejection] 2/8 registering rider via svc-01 { email: 'rider-reject-1796309197460@e2e.local' }
+# [e2e:rejection] 3/8 logging rider in
+# [e2e:rejection] 4/8 seeding approved driver in database
+# [e2e:rejection] 4/8 driver seeded { driverId: 'e833c8cc-f3bf-4d4c-bdb5-634078a9cf49' }
+# [e2e:rejection] 5/8 logging driver in
+# [e2e:rejection] 6/8 marking driver available { driverId: 'e833c8cc-f3bf-4d4c-bdb5-634078a9cf49' }
+# [e2e:rejection] 7/8 posting and confirming ride request
+# [e2e:rejection] 7/8 ride request created { requestId: '256dc337-f3ea-4403-9e7e-3a032ebb9c0c' }
+# [e2e:rejection] 8/8 waiting for driver offer and rejecting it
+# [e2e:rejection] 8/8 offer received {
+#   offerId: 'offer_256dc337-f3ea-4403-9e7e-3a032ebb9c0c_e833c8cc-f3bf-4d4c-bdb5-634078a9cf49'
+# }
+# [e2e:rejection] 8/8 offer rejected {
+#   offerId: 'offer_256dc337-f3ea-4403-9e7e-3a032ebb9c0c_e833c8cc-f3bf-4d4c-bdb5-634078a9cf49'
+# }
+# [e2e:rejection] validating rejection in event journal
+# [e2e:rejection] ✓ rejection handled { capturedEvents: 1, types: [ 'OfferRejected' ] }
+# [e2e] ✓ rejection path completed {
+#   correlationId: 'e2e-3dbf28f8-85c0-4f54-9602-1eca4ac24c03',
+#   eventCount: 1
+# }
+# Subtest: E2E Rejection: Driver rejects offer
+    # Subtest: should handle driver rejection and attempt re-matching
+    ok 1 - should handle driver rejection and attempt re-matching
+      ---
+      duration_ms: 1872.298606
+      type: 'test'
+      ...
+    1..1
+ok 1 - E2E Rejection: Driver rejects offer
+  ---
+  duration_ms: 1917.352072
+  type: 'suite'
+  ...
+1..1
+# tests 1
+# suites 1
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2026.14442

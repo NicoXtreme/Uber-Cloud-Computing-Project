@@ -57,6 +57,7 @@ export async function applyNotificationEvent(event, dependencies) {
   if (!validatePayload(schema, event).valid) {
     throw new InvalidMessageError('Event failed schema validation and cannot be processed.');
   }
+  if (event.type === 'RideCancelled' || event.type === 'OfferRejected') return 'processed';
 
   const templateId = templates.get(event?.type);
   if (!templateId) {

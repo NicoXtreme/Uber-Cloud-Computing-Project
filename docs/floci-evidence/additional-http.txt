@@ -1,0 +1,6 @@
+{"label":"Login known test rider","status":200}
+{"label":"Read cancelled ride","status":404,"code":"NOT_FOUND"}
+{"label":"Submit trip rating","status":401,"code":"UNAUTHENTICATED"}
+{"label":"Report incident","status":401,"code":"UNAUTHENTICATED"}
+{"label":"Read notification preferences","status":401,"code":"UNAUTHENTICATED"}
+{"label":"Read notification history","status":401,"code":"UNAUTHENTICATED"}

@@ -89,7 +89,7 @@ export function createRideRequestRouter({ repository, verifyBearerToken, getQuot
   router.post('/:id/cancel', ...authenticatedJson, async (request: Request<{ id: string }>, response: RideResponse) => {
     const id = readRideId(request.params.id);
     const reason = readCancellation(request.body);
-    const stored = await repository.cancel(id, response.locals.riderId, reason);
+    const stored = await repository.cancel(id, response.locals.riderId, reason, response.locals.trace.correlationId);
     response.status(200).json(serialize(stored));
   });
 

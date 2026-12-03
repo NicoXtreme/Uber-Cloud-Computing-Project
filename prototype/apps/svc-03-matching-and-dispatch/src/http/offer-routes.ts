@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { createHash } from 'node:crypto';
 import type { Request } from 'express';
 import { DispatchHttpError, type DispatchResponse } from './errors.js';
 import type { OfferStore } from '../infrastructure/redis-offer-store.js';
@@ -13,6 +14,7 @@ export interface OfferRoutesDeps {
   readonly sqs?: ReturnType<typeof createLocalSqs>;
   readonly publish?: (event: unknown) => Promise<void>;
   readonly getRequestContext?: (rideRequestId: string) => Promise<{ riderId: string; correlationId: string; causationId?: string; quoteId?: string } | null>;
+  readonly rematch?: (rideRequestId: string, rejectedDriverId: string) => Promise<void>;
 }
 
 export function createOfferRouter(deps: OfferRoutesDeps): Router {
@@ -54,6 +56,19 @@ export function createOfferRouter(deps: OfferRoutesDeps): Router {
     const driverId = typeof request.body?.driverId === 'string' ? request.body.driverId : asString(request.query.driverId as string | string[] | undefined);
     if (!driverId) throw new DispatchHttpError(400, [{ path: 'driverId', location: 'body', code: 'REQUIRED', message: 'driverId is required.' }]);
     const offer = await deps.store.reject(offerId, driverId);
+    const context = await deps.getRequestContext?.(offer.rideRequestId);
+    if (context) {
+      await publish({
+        version: 1,
+        type: 'OfferRejected',
+        source: 'svc-03',
+        eventId: createHash('sha256').update(offer.id).digest('hex'),
+        correlationId: context.correlationId,
+        occurredAt: offer.updatedAt,
+        data: { requestId: offer.rideRequestId, riderId: context.riderId, driverId: offer.driverId, offerId: offer.id },
+      });
+      await deps.rematch?.(offer.rideRequestId, offer.driverId);
+    }
     response.status(200).json(offer);
   });
 

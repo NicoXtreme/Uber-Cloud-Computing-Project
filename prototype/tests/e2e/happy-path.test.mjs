@@ -26,7 +26,7 @@ describe('E2E Happy Path: Complete Ride Lifecycle', () => {
     await waitForHealthy();
   });
 
-  it('should complete a full ride from registration to payment', async () => {
+  it('should complete a full ride from registration to payment', async (testContext) => {
     correlationId = newCorrelationId();
     const scenario = new E2EScenarioLogger('happy-path', correlationId);
 
@@ -36,7 +36,7 @@ describe('E2E Happy Path: Complete Ride Lifecycle', () => {
     const password = 'e2e-test-password-1234';
 
     scenario.step('2/10 registering rider via svc-01', { email: riderEmail });
-    await fetchJson(`${SERVICES.svc01}/v1/auth/register`, {
+    const rider = await fetchJson(`${SERVICES.svc01}/v1/auth/register`, {
       method: 'POST',
       body: JSON.stringify({
         email: riderEmail,
@@ -53,6 +53,14 @@ describe('E2E Happy Path: Complete Ride Lifecycle', () => {
     }, correlationId);
     const riderToken = riderLogin.accessToken;
     assert.ok(riderToken, 'rider token must be present');
+    const riderHeaders = { Authorization: `Bearer ${riderToken}` };
+    const notifications = `${SERVICES.svc08}/v1/users/${rider.id}`;
+    const channels = { email: true, sms: false, push: false };
+    await fetchJson(`${notifications}/notification-preferences`, {
+      method: 'PUT', headers: riderHeaders, body: JSON.stringify(channels),
+    }, correlationId);
+    const preferences = await fetchJson(`${notifications}/notification-preferences`, { headers: riderHeaders }, correlationId);
+    assert.deepEqual(preferences, channels);
 
     scenario.step('4/10 seeding approved driver in database');
     const { driverId } = await seedApprovedDriver({
@@ -75,6 +83,9 @@ describe('E2E Happy Path: Complete Ride Lifecycle', () => {
     assert.ok(driverToken, 'driver token must be present');
 
     scenario.step('6/10 marking driver available', { driverId });
+    testContext.after(() => fetchJson(`${SERVICES.svc03}/v1/drivers/${driverId}/availability`, {
+      method: 'PUT', body: JSON.stringify({ available: false }),
+    }, correlationId));
     await fetchJson(`${SERVICES.svc03}/v1/drivers/${driverId}/availability`, {
       method: 'PUT',
       body: JSON.stringify({ available: true, location: LOCATIONS.pickup }),
@@ -152,6 +163,21 @@ describe('E2E Happy Path: Complete Ride Lifecycle', () => {
     for (const required of requiredEvents) {
       assert.ok(capturedTypes.has(required), `event journal must contain ${required}`);
     }
+
+    const rating = await fetchJson(`${SERVICES.svc07}/v1/trips/${tripId}/ratings`, {
+      method: 'POST', headers: riderHeaders, body: JSON.stringify({ score: 5 }),
+    }, correlationId);
+    assert.equal(rating.tripId, tripId);
+    assert.equal(rating.score, 5);
+    const incident = await fetchJson(`${SERVICES.svc07}/v1/incidents`, {
+      method: 'POST', headers: riderHeaders,
+      body: JSON.stringify({ tripId, category: 'safety', description: 'Local flow verification' }),
+    }, correlationId);
+    const storedIncident = await fetchJson(`${SERVICES.svc07}/v1/incidents/${incident.id}`, { headers: riderHeaders }, correlationId);
+    assert.equal(storedIncident.id, incident.id);
+    const history = await fetchJson(`${notifications}/notifications`, { headers: riderHeaders }, correlationId);
+    assert.ok(history.items.some((notification) => notification.status === 'delivered'));
+    scenario.step('rating, incident, notification preferences and delivered history verified');
 
     await scenario.finalize();
     scenario.step('✓ lifecycle validated', {

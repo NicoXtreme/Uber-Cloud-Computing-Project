@@ -1,0 +1,16 @@
+TAP version 13
+# Subtest: message is moved to DLQ after 3 failed receives (redrive policy)
+ok 1 - message is moved to DLQ after 3 failed receives (redrive policy)
+  ---
+  duration_ms: 6646.342
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6728.559

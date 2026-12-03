@@ -80,21 +80,25 @@ describe('E2E Cancellation: Rider cancels before match', () => {
       method: 'POST',
       headers: { Authorization: `Bearer ${riderToken}` },
     }, correlationId);
-    assert.ok(cancelResponse, 'cancellation must succeed');
+    assert.equal(cancelResponse.status, 'cancelled');
+    const persisted = await fetchJson(`${SERVICES.svc02}/v1/ride-requests/${ride.id}`, {
+      headers: { Authorization: `Bearer ${riderToken}` },
+    }, correlationId);
+    assert.equal(persisted.status, 'cancelled');
     scenario.step('5/5 ride request canceled', { requestId: ride.id });
 
     scenario.step('validating cancellation in event journal');
     const events = await retryUntil('cancellation-event', async () => {
       const journal = await collectEventJournal(correlationId);
       const hasCancellation = journal.some((e) =>
-        e.type === 'RideCanceled' || e.type === 'RideCancelled' || e.type?.includes('Cancel')
+        e.type === 'RideCancelled' && e.data?.requestId === ride.id
       );
       if (hasCancellation) return journal;
       return null;
     }, { timeoutMs: 20_000, logger: scenario });
 
     const hasCancellationEvent = events.some((e) =>
-      e.type === 'RideCanceled' || e.type === 'RideCancelled' || e.type?.includes('Cancel')
+      e.type === 'RideCancelled' && e.data?.requestId === ride.id
     );
     assert.ok(hasCancellationEvent, 'event journal must contain cancellation event');
 

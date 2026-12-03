@@ -1,0 +1,22 @@
+TAP version 13
+# strict mode: missing type "object" for keyword "required" at "\#/oneOf/0/properties/data" (strictTypes)
+# strict mode: missing type "object" for keyword "additionalProperties" at "\#/oneOf/0/properties/data" (strictTypes)
+# strict mode: missing type "object" for keyword "properties" at "\#/oneOf/0/properties/data" (strictTypes)
+# strict mode: missing type "object" for keyword "required" at "\#/oneOf/1/properties/data" (strictTypes)
+# strict mode: missing type "object" for keyword "additionalProperties" at "\#/oneOf/1/properties/data" (strictTypes)
+# strict mode: missing type "object" for keyword "properties" at "\#/oneOf/1/properties/data" (strictTypes)
+# Subtest: confirmed ride survives broker unavailability and publishes the same event after publisher restart
+ok 1 - confirmed ride survives broker unavailability and publishes the same event after publisher restart
+  ---
+  duration_ms: 292.3551
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1142.407

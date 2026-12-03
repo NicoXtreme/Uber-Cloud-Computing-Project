@@ -20,6 +20,7 @@ export function buildRideMatchedEvent({ rideRequestId, riderId, driverId, correl
 
 const routes = new Map([
   ['RideRequested', ['svc-03', 'svc-05', 'demo-worker']],
+  ['OfferRejected', ['svc-08']],
   ['RideMatched', ['svc-02', 'svc-04', 'svc-06', 'svc-08']],
   ['NoDriverFound', ['svc-02']],
 ]);

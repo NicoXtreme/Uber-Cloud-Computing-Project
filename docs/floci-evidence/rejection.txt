@@ -1,0 +1,57 @@
+TAP version 13
+# [e2e] waiting for all services to be healthy
+# [e2e:rejection] 1/8 generating test accounts
+# [e2e:rejection] 2/8 registering rider via svc-01 { email: 'rider-reject-1796307102319@e2e.local' }
+# [e2e:rejection] 3/8 logging rider in
+# [e2e:rejection] 4/8 seeding approved driver in database
+# [e2e:rejection] 4/8 driver seeded { driverId: '84a80345-07dd-4466-a448-46b7dac16dbf' }
+# [e2e:rejection] 5/8 logging driver in
+# [e2e:rejection] 6/8 marking driver available { driverId: '84a80345-07dd-4466-a448-46b7dac16dbf' }
+# [e2e:rejection] 7/8 posting and confirming ride request
+# [e2e:rejection] 7/8 ride request created { requestId: '3315e43e-3c2d-410f-be31-ca082016a7b5' }
+# [e2e:rejection] 8/8 waiting for driver offer and rejecting it
+# [e2e:rejection] 8/8 offer received {
+#   offerId: 'offer_3315e43e-3c2d-410f-be31-ca082016a7b5_84a80345-07dd-4466-a448-46b7dac16dbf'
+# }
+# [e2e:rejection] 8/8 offer rejected {
+#   offerId: 'offer_3315e43e-3c2d-410f-be31-ca082016a7b5_84a80345-07dd-4466-a448-46b7dac16dbf'
+# }
+# [e2e:rejection] validating rejection in event journal
+# [e2e:rejection] ERROR: [e2e] rejection-event timeout after 20000ms undefined
+# Subtest: E2E Rejection: Driver rejects offer
+    # Subtest: should handle driver rejection and attempt re-matching
+    not ok 1 - should handle driver rejection and attempt re-matching
+      ---
+      duration_ms: 20834.366297
+      type: 'test'
+      location: '/app/tests/e2e/rejection.test.mjs:29:3'
+      failureType: 'testCodeFailure'
+      error: 'rejection-event did not resolve within 20000ms: no value'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        retryUntil (file:///app/tests/e2e/helpers.mjs:56:9)
+        async TestContext.<anonymous> (file:///app/tests/e2e/rejection.test.mjs:122:20)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1442:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    1..1
+not ok 1 - E2E Rejection: Driver rejects offer
+  ---
+  duration_ms: 20921.987776
+  type: 'suite'
+  location: '/app/tests/e2e/rejection.test.mjs:19:1'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..1
+# tests 1
+# suites 1
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 21077.014401

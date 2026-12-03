@@ -64,6 +64,7 @@ test('adapts svc-02 shape, offers a driver, and persists request context', async
   assert.equal(offers.offers.size, 1);
   assert.deepEqual(contextStore.entries.get('ride-1').context, {
     riderId: 'rider-1', correlationId: 'corr-1', causationId: 'evt-svc02-1', quoteId: 'quote-xyz',
+    pickup: svc02Event.data.pickup,
   });
   assert.equal(contextStore.entries.get('ride-1').ttl, 900);
 });

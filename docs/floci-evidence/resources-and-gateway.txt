@@ -1,0 +1,49 @@
+ECS running task count
+8
+DynamoDB tables
+------------------------------
+|         ListTables         |
++----------------------------+
+||        TableNames        ||
+|+--------------------------+|
+||  svc-02-ride-requests    ||
+||  svc-04-trip-telemetry   ||
+||  svc-04-trips            ||
+||  svc-07-feedback-safety  ||
+||  svc-08-notifications    ||
+|+--------------------------+|
+SQS queue count
+18
+RDS
+------------------------------------------------
+|              DescribeDBInstances             |
++----------+---------------------+-------------+
+|  Engine  |         Id          |   Status    |
++----------+---------------------+-------------+
+|  postgres|  delivery4-postgis  |  available  |
++----------+---------------------+-------------+
+API Gateway
+-----------------------------------------------
+|                   GetApis                   |
++------------+-------------------+------------+
+|     Id     |       Name        | Protocol   |
++------------+-------------------+------------+
+|  575bd386b9|  delivery4-rides  |  HTTP      |
++------------+-------------------+------------+
+Docker runtime
+floci-aws-d4-floci-ecs-ecs-f4faaf147d8a457ab9468efb70a84f17-svc-08 Up 29 minutes (healthy)
+floci-aws-d4-floci-ecs-ecs-012325a349a543678bf0f9bfbde965d1-svc-07 Up 29 minutes
+floci-aws-d4-floci-ecs-ecs-14c0a07eda1b46f69d860e7d18bdf18a-svc-06 Up 30 minutes
+floci-aws-d4-floci-ecs-ecs-81d0fae1d44641f680581535b1df542b-svc-03 Up 30 minutes
+floci-aws-d4-floci-ecs-ecs-fa09e67022a3435a87c2db962496bd3e-svc-02 Up 30 minutes (healthy)
+d4-floci-ecs-trip-alias Up 30 minutes
+floci-aws-d4-floci-ecs-ecs-7d89323c7a5940978c6731f09ebde1d4-svc-04 Up 30 minutes
+floci-aws-d4-floci-ecs-ecs-2d1d7d706e604cb7b08885e19ea80b82-svc-05 Up 31 minutes
+floci-aws-d4-floci-ecs-ecs-5de00c3f0e63465fbe197a1c59109801-svc-01 Up 31 minutes
+d4-floci-ecs-redis Up 32 minutes
+floci-aws-d4-floci-ecs-rds-db-D473A2504DB84897A602A0DE-a73d9e Up 42 minutes
+d4-floci-ecs-floci-1 Up 46 minutes (healthy)
+Gateway unauthenticated route
+HTTP 401
+Gateway internal route
+HTTP 404

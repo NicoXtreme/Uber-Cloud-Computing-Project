@@ -7,9 +7,11 @@ import type { NotificationRoutesDependencies } from './http/notification-routes.
 import { createNotificationDocumentClient, notificationHistoryIndex, notificationTable } from './infrastructure/dynamodb.js';
 import { DynamoDbMessageLogRepository } from './infrastructure/message-log-repository.js';
 import { DynamoDbNotificationPreferencesRepository } from './infrastructure/notification-preferences-repository.js';
+import { createSharedJwtVerifier } from './infrastructure/jwt-verifier.js';
 
 const health = { service: 'svc-08', status: 'ok' };
 const dynamodb = createNotificationDocumentClient();
+const verifyAccessToken = process.env.SVC_01_JWT_SECRET ? createSharedJwtVerifier() : undefined;
 export const eventJournal = new InMemoryEventJournal();
 
 export function createApp(checkReadiness: () => Promise<boolean>, dependencies?: NotificationRoutesDependencies, journal?: InMemoryEventJournal) {
@@ -43,6 +45,10 @@ export const app = createApp(async () => {
 }, {
   preferences: new DynamoDbNotificationPreferencesRepository(dynamodb),
   logs: new DynamoDbMessageLogRepository(dynamodb),
+  verifyBearerToken: verifyAccessToken ? async (token) => {
+    const principal = await verifyAccessToken(token);
+    return principal ? { userId: principal.subject } : null;
+  } : undefined,
 }, eventJournal);
 
 export function closeDynamoDb() {

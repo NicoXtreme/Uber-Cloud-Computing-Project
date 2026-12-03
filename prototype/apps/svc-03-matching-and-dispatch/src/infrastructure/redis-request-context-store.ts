@@ -5,6 +5,7 @@ export interface RequestContext {
   readonly correlationId: string;
   readonly causationId?: string;
   readonly quoteId?: string;
+  readonly pickup?: { latitude: number; longitude: number };
 }
 
 export interface RequestContextStore {
@@ -37,6 +38,8 @@ export class RedisRequestContextStore implements RequestContextStore {
         correlationId: parsed.correlationId,
         ...(typeof parsed.causationId === 'string' ? { causationId: parsed.causationId } : {}),
         ...(typeof parsed.quoteId === 'string' ? { quoteId: parsed.quoteId } : {}),
+        ...(Number.isFinite(parsed.pickup?.latitude) && Number.isFinite(parsed.pickup?.longitude)
+          ? { pickup: parsed.pickup } : {}),
       };
       return context;
     } catch {

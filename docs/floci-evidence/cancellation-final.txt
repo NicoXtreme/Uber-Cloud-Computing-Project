@@ -1,0 +1,37 @@
+TAP version 13
+# [e2e] waiting for all services to be healthy
+# [e2e:cancellation] 1/5 generating test rider account
+# [e2e:cancellation] 2/5 registering rider via svc-01 { email: 'rider-cancel-1796309193899@e2e.local' }
+# [e2e:cancellation] 3/5 logging rider in
+# [e2e:cancellation] 4/5 posting ride request (no driver available)
+# [e2e:cancellation] 4/5 ride request created { requestId: 'bbff25c2-3a66-46d7-bdc9-420add2225a3' }
+# [e2e:cancellation] 5/5 confirming and immediately canceling ride request
+# [e2e:cancellation] 5/5 ride request canceled { requestId: 'bbff25c2-3a66-46d7-bdc9-420add2225a3' }
+# [e2e:cancellation] validating cancellation in event journal
+# [e2e:cancellation] ✓ cancellation validated { capturedEvents: 1, types: [ 'RideCancelled' ] }
+# [e2e] ✓ cancellation path completed {
+#   correlationId: 'e2e-ebc5bbfa-e8de-4916-9531-e36d232b2cfa',
+#   eventCount: 1
+# }
+# Subtest: E2E Cancellation: Rider cancels before match
+    # Subtest: should allow rider to cancel ride request before driver match
+    ok 1 - should allow rider to cancel ride request before driver match
+      ---
+      duration_ms: 2183.552229
+      type: 'test'
+      ...
+    1..1
+ok 1 - E2E Cancellation: Rider cancels before match
+  ---
+  duration_ms: 2228.197116
+  type: 'suite'
+  ...
+1..1
+# tests 1
+# suites 1
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2307.473236

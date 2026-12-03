@@ -2,6 +2,8 @@ import { URL } from 'node:url';
 
 const routes = new Map([
   ['RideRequested', ['svc-03', 'svc-05', 'demo-worker']],
+  ['RideCancelled', ['svc-08']],
+  ['OfferRejected', ['svc-08']],
   ['RideMatched', ['svc-02', 'svc-04', 'svc-06', 'svc-08']],
   ['NoDriverFound', ['svc-02']],
   ['TripStarted', ['svc-08']],

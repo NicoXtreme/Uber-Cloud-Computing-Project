@@ -1,0 +1,22 @@
+TAP version 13
+# Subtest: after simulated broker restart, re-publishing with the same eventId delivers to all subscribers
+ok 1 - after simulated broker restart, re-publishing with the same eventId delivers to all subscribers
+  ---
+  duration_ms: 145.0615
+  type: 'test'
+  ...
+# Subtest: partial fan-out failure: remaining queues can be retried independently
+ok 2 - partial fan-out failure: remaining queues can be retried independently
+  ---
+  duration_ms: 6102.4923
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6322.9489

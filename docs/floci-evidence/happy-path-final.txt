@@ -1,0 +1,54 @@
+TAP version 13
+# [e2e] waiting for all services to be healthy
+# [e2e:happy-path] 1/10 generating test accounts
+# [e2e:happy-path] 2/10 registering rider via svc-01 { email: 'rider-1796309189196@e2e.local' }
+# [e2e:happy-path] 3/10 logging rider in
+# [e2e:happy-path] 4/10 seeding approved driver in database
+# [e2e:happy-path] 4/10 driver seeded { driverId: 'b70f5167-3ec1-4a40-87ec-16e7c29b889f' }
+# [e2e:happy-path] 5/10 logging driver in
+# [e2e:happy-path] 6/10 marking driver available { driverId: 'b70f5167-3ec1-4a40-87ec-16e7c29b889f' }
+# [e2e:happy-path] 7/10 posting ride request
+# [e2e:happy-path] 7/10 ride request created {
+#   requestId: 'b6e3f392-6adf-43f6-96b5-7cc1d9886810',
+#   quoteId: 'quote_47938628a8a2'
+# }
+# [e2e:happy-path] 8/10 confirming ride request
+# [e2e:happy-path] 9/10 waiting for driver offer and accepting
+# [e2e:happy-path] 9/10 offer received {
+#   offerId: 'offer_b6e3f392-6adf-43f6-96b5-7cc1d9886810_b70f5167-3ec1-4a40-87ec-16e7c29b889f'
+# }
+# [e2e:happy-path] 10/10 waiting for trip creation and completing trip
+# [e2e:happy-path] 10/10 trip created { tripId: 'trip_b6e3f392-6adf-43f6-96b5-7cc1d9886810' }
+# [e2e:happy-path] 10/10 trip completed
+# [e2e:happy-path] validating event journal
+# [e2e:happy-path] rating, incident, notification preferences and delivered history verified
+# [e2e:happy-path] ✓ lifecycle validated {
+#   capturedEvents: 3,
+#   types: [ 'RideMatched', 'TripCompleted', 'PaymentCaptured' ]
+# }
+# [e2e] ✓ happy path completed {
+#   correlationId: 'e2e-090e226a-2bf9-4b91-a8c3-418b4e2de825',
+#   eventCount: 3
+# }
+# Subtest: E2E Happy Path: Complete Ride Lifecycle
+    # Subtest: should complete a full ride from registration to payment
+    ok 1 - should complete a full ride from registration to payment
+      ---
+      duration_ms: 3417.486731
+      type: 'test'
+      ...
+    1..1
+ok 1 - E2E Happy Path: Complete Ride Lifecycle
+  ---
+  duration_ms: 3505.125344
+  type: 'suite'
+  ...
+1..1
+# tests 1
+# suites 1
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3838.650538

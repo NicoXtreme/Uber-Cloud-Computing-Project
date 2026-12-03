@@ -1,0 +1,16 @@
+svc-02-ride-requests: ACTIVE, key schema verified.
+svc-04-trips: ACTIVE, key schema verified.
+svc-04-trip-telemetry: ACTIVE, key schema verified.
+svc-07-feedback-safety: ACTIVE, key schema verified.
+svc-08-notifications: ACTIVE, key schema verified.
+svc-08-notifications: ACTIVE, recipient-history index verified.
+svc-07-feedback-safety: ACTIVE, recipient-history index verified.
+svc-01: queue and DLQ configured.
+svc-02: queue and DLQ configured.
+svc-03: queue and DLQ configured.
+svc-04: queue and DLQ configured.
+svc-05: queue and DLQ configured.
+svc-06: queue and DLQ configured.
+svc-07: queue and DLQ configured.
+svc-08: queue and DLQ configured.
+demo-worker: queue and DLQ configured.

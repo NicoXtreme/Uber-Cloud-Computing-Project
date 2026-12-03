@@ -1,0 +1,48 @@
+TAP version 13
+# [e2e] waiting for all services to be healthy
+# [e2e:cancellation] 1/5 generating test rider account
+# [e2e:cancellation] 2/5 registering rider via svc-01 { email: 'rider-cancel-1796307080280@e2e.local' }
+# [e2e:cancellation] 3/5 logging rider in
+# [e2e:cancellation] 4/5 posting ride request (no driver available)
+# [e2e:cancellation] 4/5 ride request created { requestId: '4d138b0e-5180-4806-b1e4-ab687884fae6' }
+# [e2e:cancellation] 5/5 confirming and immediately canceling ride request
+# [e2e:cancellation] 5/5 ride request canceled { requestId: '4d138b0e-5180-4806-b1e4-ab687884fae6' }
+# [e2e:cancellation] validating cancellation in event journal
+# [e2e:cancellation] ERROR: [e2e] cancellation-event timeout after 20000ms undefined
+# Subtest: E2E Cancellation: Rider cancels before match
+    # Subtest: should allow rider to cancel ride request before driver match
+    not ok 1 - should allow rider to cancel ride request before driver match
+      ---
+      duration_ms: 20278.29278
+      type: 'test'
+      location: '/app/tests/e2e/cancellation.test.mjs:28:3'
+      failureType: 'testCodeFailure'
+      error: 'cancellation-event did not resolve within 20000ms: no value'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        retryUntil (file:///app/tests/e2e/helpers.mjs:56:9)
+        async TestContext.<anonymous> (file:///app/tests/e2e/cancellation.test.mjs:87:20)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1442:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    1..1
+not ok 1 - E2E Cancellation: Rider cancels before match
+  ---
+  duration_ms: 20347.372193
+  type: 'suite'
+  location: '/app/tests/e2e/cancellation.test.mjs:18:1'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..1
+# tests 1
+# suites 1
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 20464.053713

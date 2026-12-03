@@ -60,24 +60,19 @@ export async function processRideRequestedMessage({ body, handler, redis, contex
   if (!claimed) return 'duplicate';
   let result;
   try {
+    if (contextStore) {
+      await contextStore.put(adapted.payload.rideRequestId, {
+        riderId: adapted.payload.riderId,
+        correlationId: adapted.correlationId,
+        causationId: adapted.eventId,
+        quoteId: adapted.payload.quote?.quoteId,
+        pickup: adapted.payload.pickup,
+      }, contextTtlSeconds);
+    }
     result = await handler(adapted);
   } catch (error) {
     await unmarkProcessed(redis, adapted.eventId);
     throw error;
-  }
-  if (result?.status === 'offered' && contextStore) {
-    const context = {
-      riderId: adapted.payload.riderId,
-      correlationId: adapted.correlationId,
-      ...(adapted.eventId ? { causationId: adapted.eventId } : {}),
-      ...(adapted.payload.quote?.quoteId ? { quoteId: adapted.payload.quote.quoteId } : {}),
-    };
-    try {
-      await contextStore.put(adapted.payload.rideRequestId, context, contextTtlSeconds);
-    } catch (error) {
-      await unmarkProcessed(redis, adapted.eventId);
-      throw error;
-    }
   }
   return result?.status ?? 'ok';
 }

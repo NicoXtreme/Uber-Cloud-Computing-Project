@@ -32,6 +32,20 @@ const app = createApp({
   availabilityTtlSeconds: ttlSeconds,
   publishEvent,
   getRequestContext: (rideRequestId: string) => contextStore.get(rideRequestId),
+  rematch: async (rideRequestId, rejectedDriverId) => {
+    const context = await contextStore.get(rideRequestId);
+    if (!context?.pickup) return;
+    const candidates = await availabilityStore.findNearby(context.pickup, 5, 5);
+    for (const { driverId } of candidates) {
+      if (driverId === rejectedDriverId) continue;
+      const id = `offer_${rideRequestId}_${driverId}`.slice(0, 128);
+      const previous = await offerStore.get(id);
+      if (previous?.status === 'pending' || previous?.status === 'accepted') return;
+      if (previous || await offerStore.getCurrentForDriver(driverId)) continue;
+      await offerStore.create({ id, rideRequestId, driverId, ttlSeconds: offerTtlSeconds });
+      return;
+    }
+  },
   isDriverEligible,
   checkReadiness: async () => {
     if (!client.isOpen) return false;

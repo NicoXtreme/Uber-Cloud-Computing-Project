@@ -3,26 +3,33 @@ import { publishLocalEvent } from '../../../infra/local/elasticmq/routing.mjs';
 import { rideRequestTable } from '../dist/infrastructure/dynamodb-ride-request-repository.js';
 
 export async function publishPendingRideEvents(client, sqs) {
+  const requested = await publishPending(client, sqs, 'outboxEvent', 'outboxPublishedAt');
+  const cancelled = await publishPending(client, sqs, 'cancellationEvent', 'cancellationPublishedAt');
+  return { published: requested.published + cancelled.published, deferred: requested.deferred + cancelled.deferred };
+}
+
+async function publishPending(client, sqs, eventAttribute, publishedAttribute) {
   let cursor;
   let published = 0;
   let deferred = 0;
   do {
     const page = await client.send(new ScanCommand({
       TableName: rideRequestTable,
-      FilterExpression: 'attribute_exists(outboxEvent) AND attribute_not_exists(outboxPublishedAt)',
-      ProjectionExpression: 'request_id, outboxEvent',
+      FilterExpression: `attribute_exists(${eventAttribute}) AND attribute_not_exists(${publishedAttribute})`,
+      ProjectionExpression: `request_id, ${eventAttribute}`,
       ExclusiveStartKey: cursor,
       Limit: 50,
     }));
-    for (const { request_id, outboxEvent } of page.Items ?? []) {
+    for (const item of page.Items ?? []) {
+      const event = item[eventAttribute];
       try {
-        await publishLocalEvent(sqs, outboxEvent);
+        await publishLocalEvent(sqs, event);
         await client.send(new UpdateCommand({
           TableName: rideRequestTable,
-          Key: { request_id },
-          UpdateExpression: 'SET outboxPublishedAt = :published',
-          ConditionExpression: 'outboxEvent.eventId = :event AND attribute_not_exists(outboxPublishedAt)',
-          ExpressionAttributeValues: { ':published': new Date().toISOString(), ':event': outboxEvent.eventId },
+          Key: { request_id: item.request_id },
+          UpdateExpression: `SET ${publishedAttribute} = :published`,
+          ConditionExpression: `${eventAttribute}.eventId = :event AND attribute_not_exists(${publishedAttribute})`,
+          ExpressionAttributeValues: { ':published': new Date().toISOString(), ':event': event.eventId },
         }));
         published++;
       } catch {

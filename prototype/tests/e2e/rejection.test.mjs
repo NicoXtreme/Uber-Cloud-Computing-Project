@@ -26,7 +26,7 @@ describe('E2E Rejection: Driver rejects offer', () => {
     await waitForHealthy();
   });
 
-  it('should handle driver rejection and attempt re-matching', async () => {
+  it('should handle driver rejection and attempt re-matching', async (testContext) => {
     correlationId = newCorrelationId();
     const scenario = new E2EScenarioLogger('rejection', correlationId);
 
@@ -75,6 +75,9 @@ describe('E2E Rejection: Driver rejects offer', () => {
     assert.ok(driverToken, 'driver token must be present');
 
     scenario.step('6/8 marking driver available', { driverId });
+    testContext.after(() => fetchJson(`${SERVICES.svc03}/v1/drivers/${driverId}/availability`, {
+      method: 'PUT', body: JSON.stringify({ available: false }),
+    }, correlationId));
     await fetchJson(`${SERVICES.svc03}/v1/drivers/${driverId}/availability`, {
       method: 'PUT',
       body: JSON.stringify({ available: true, location: LOCATIONS.pickup }),
@@ -111,25 +114,43 @@ describe('E2E Rejection: Driver rejects offer', () => {
     assert.ok(offer.id, 'offer must have id');
     scenario.step('8/8 offer received', { offerId: offer.id });
 
-    // Reject the offer
-    await fetchJson(`${SERVICES.svc03}/v1/offers/${offer.id}/reject`, {
+    const { driverId: replacementDriverId } = await seedApprovedDriver({
+      email: `replacement-${Date.now()}@e2e.local`, displayName: 'Replacement Driver', password,
+      plate: `R-${Date.now().toString().slice(-6)}`, make: 'Toyota', model: 'Corolla', year: 2023,
+    });
+    testContext.after(() => fetchJson(`${SERVICES.svc03}/v1/drivers/${replacementDriverId}/availability`, {
+      method: 'PUT', body: JSON.stringify({ available: false }),
+    }, correlationId));
+    await fetchJson(`${SERVICES.svc03}/v1/drivers/${replacementDriverId}/availability`, {
+      method: 'PUT', body: JSON.stringify({ available: true, location: LOCATIONS.pickup }),
+    }, correlationId);
+    const rejectedOffer = await fetchJson(`${SERVICES.svc03}/v1/offers/${offer.id}/reject`, {
       method: 'POST',
       body: JSON.stringify({ driverId }),
     }, correlationId);
+    assert.equal(rejectedOffer.status, 'rejected');
     scenario.step('8/8 offer rejected', { offerId: offer.id });
+    const replacement = await retryUntil('replacement-offer', async () => {
+      const response = await fetch(`${SERVICES.svc03}/v1/drivers/${replacementDriverId}/offers/current`);
+      if (!response.ok) return null;
+      const candidate = await response.json();
+      return candidate.rideRequestId === ride.id ? candidate : null;
+    }, { timeoutMs: 15_000, logger: scenario });
+    assert.equal(replacement.driverId, replacementDriverId);
+    assert.notEqual(replacement.id, offer.id);
 
     scenario.step('validating rejection in event journal');
     const events = await retryUntil('rejection-event', async () => {
       const journal = await collectEventJournal(correlationId);
       const hasRejection = journal.some((e) =>
-        e.type === 'OfferRejected' || e.type?.includes('Reject')
+        e.type === 'OfferRejected' && e.data?.offerId === offer.id
       );
       if (hasRejection) return journal;
       return null;
     }, { timeoutMs: 20_000, logger: scenario });
 
     const hasRejectionEvent = events.some((e) =>
-      e.type === 'OfferRejected' || e.type?.includes('Reject')
+      e.type === 'OfferRejected' && e.data?.offerId === offer.id
     );
     assert.ok(hasRejectionEvent, 'event journal must contain rejection event');
 

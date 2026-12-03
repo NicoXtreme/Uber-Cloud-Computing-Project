@@ -29,6 +29,8 @@
     "type": {
       "enum": [
         "RideRequested",
+        "RideCancelled",
+        "OfferRejected",
         "RideMatched",
         "NoDriverFound",
         "TripStarted",
@@ -49,6 +51,36 @@
   },
   "additionalProperties": false,
   "oneOf": [
+    {
+      "properties": {
+        "type": { "const": "RideCancelled" },
+        "source": { "const": "svc-02" },
+        "data": {
+          "required": ["requestId", "riderId"],
+          "properties": {
+            "requestId": { "$ref": "#/$defs/resourceId" },
+            "riderId": { "$ref": "#/$defs/resourceId" }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "type": { "const": "OfferRejected" },
+        "source": { "const": "svc-03" },
+        "data": {
+          "required": ["requestId", "riderId", "driverId", "offerId"],
+          "properties": {
+            "requestId": { "$ref": "#/$defs/resourceId" },
+            "riderId": { "$ref": "#/$defs/resourceId" },
+            "driverId": { "$ref": "#/$defs/resourceId" },
+            "offerId": { "$ref": "#/$defs/resourceId" }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
     {
       "properties": {
         "type": {

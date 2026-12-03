@@ -24,6 +24,10 @@ type TransitionAttributes = Readonly<{
   confirmationReceipt?: ConfirmationReceipt;
   cancellationReason?: string;
   outboxEvent?: ReturnType<typeof rideRequested>;
+  cancellationEvent?: Readonly<{
+    version: 1; type: 'RideCancelled'; source: 'svc-02'; eventId: string; correlationId: string;
+    occurredAt: string; data: { requestId: string; riderId: string };
+  }>;
 }>;
 
 function replay(receipt: ConfirmationReceipt | undefined, key: string, quoteId: string): RideRequest | undefined {
@@ -120,9 +124,16 @@ export class DynamoDbRideRequestRepository implements RideRequestRepository {
     }
   }
 
-  async cancel(id: string, riderId: string, reason?: string): Promise<RideRequest> {
+  async cancel(id: string, riderId: string, reason?: string, correlationId = randomUUID()): Promise<RideRequest> {
     const { request } = await this.findOwnedRecord(id, riderId);
-    return this.saveTransition(request, planTransition(request, { status: 'cancelled' }), { cancellationReason: reason });
+    const next = planTransition(request, { status: 'cancelled' });
+    return this.saveTransition(request, next, {
+      cancellationReason: reason,
+      cancellationEvent: {
+        version: 1, type: 'RideCancelled', source: 'svc-02', eventId: randomUUID(),
+        correlationId, occurredAt: next.updatedAt, data: { requestId: id, riderId },
+      },
+    });
   }
 
   async transition(
@@ -158,7 +169,7 @@ export class DynamoDbRideRequestRepository implements RideRequestRepository {
       ':updatedAt': next.updatedAt,
     };
     const optionalValues = { tripId: next.tripId, ...attributes };
-    const extraValues: Record<string, string | ConfirmationReceipt | ReturnType<typeof rideRequested>> = {};
+    const extraValues: Record<string, unknown> = {};
     for (const [name, value] of Object.entries(optionalValues)) {
       if (value === undefined) continue;
       assignments.push(`${name} = :${name}`);

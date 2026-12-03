@@ -1,0 +1,64 @@
+TAP version 13
+# Subtest: queuesFor returns the expected subscriber list for each event type
+ok 1 - queuesFor returns the expected subscriber list for each event type
+  ---
+  duration_ms: 2.0438
+  type: 'test'
+  ...
+# Subtest: fan-out: RideRequested reaches all 3 subscriber(s) with an identical copy
+ok 2 - fan-out: RideRequested reaches all 3 subscriber(s) with an identical copy
+  ---
+  duration_ms: 120.4524
+  type: 'test'
+  ...
+# Subtest: fan-out: RideMatched reaches all 4 subscriber(s) with an identical copy
+ok 3 - fan-out: RideMatched reaches all 4 subscriber(s) with an identical copy
+  ---
+  duration_ms: 66.0178
+  type: 'test'
+  ...
+# Subtest: fan-out: TripCompleted reaches all 4 subscriber(s) with an identical copy
+ok 4 - fan-out: TripCompleted reaches all 4 subscriber(s) with an identical copy
+  ---
+  duration_ms: 69.1689
+  type: 'test'
+  ...
+# Subtest: fan-out: TripCancelled reaches all 4 subscriber(s) with an identical copy
+ok 5 - fan-out: TripCancelled reaches all 4 subscriber(s) with an identical copy
+  ---
+  duration_ms: 84.7518
+  type: 'test'
+  ...
+# Subtest: fan-out: SafetyIncidentReported reaches all 1 subscriber(s) with an identical copy
+ok 6 - fan-out: SafetyIncidentReported reaches all 1 subscriber(s) with an identical copy
+  ---
+  duration_ms: 35.7132
+  type: 'test'
+  ...
+# Subtest: fan-out: SafetyIncidentResolved reaches all 1 subscriber(s) with an identical copy
+ok 7 - fan-out: SafetyIncidentResolved reaches all 1 subscriber(s) with an identical copy
+  ---
+  duration_ms: 26.0576
+  type: 'test'
+  ...
+# Subtest: fan-out preserves eventId across all subscriber queues
+ok 8 - fan-out preserves eventId across all subscriber queues
+  ---
+  duration_ms: 66.4439
+  type: 'test'
+  ...
+# Subtest: publishLocalEvent throws when given an unknown event type
+ok 9 - publishLocalEvent throws when given an unknown event type
+  ---
+  duration_ms: 1.1996
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 591.5366

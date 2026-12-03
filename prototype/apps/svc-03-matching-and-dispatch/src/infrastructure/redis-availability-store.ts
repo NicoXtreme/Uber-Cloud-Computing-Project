@@ -89,7 +89,7 @@ export class RedisAvailabilityStore implements AvailabilityStore {
       // redis-node's typed replies list doesn't accept a bare WITHDIST literal
       // from a const tuple; the cast forwards the exact string the server needs.
       ['WITHDIST'] as unknown as never,
-      { SORT: 'ASC', COUNT: { value: limit } } as unknown as never,
+      { SORT: 'ASC' },
     ) as unknown as Array<{ member: string; distance: string | number }>;
     const candidates: CandidateDriver[] = [];
     for (const row of rows) {

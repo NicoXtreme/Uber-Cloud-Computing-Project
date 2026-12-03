@@ -1,0 +1,53 @@
+TAP version 13
+# [e2e] waiting for all services to be healthy
+# [e2e:happy-path] 1/10 generating test accounts
+# [e2e:happy-path] 2/10 registering rider via svc-01 { email: 'rider-1796307074994@e2e.local' }
+# [e2e:happy-path] 3/10 logging rider in
+# [e2e:happy-path] 4/10 seeding approved driver in database
+# [e2e:happy-path] 4/10 driver seeded { driverId: '233df4b9-d5b4-4758-ba4b-08baa66b43bd' }
+# [e2e:happy-path] 5/10 logging driver in
+# [e2e:happy-path] 6/10 marking driver available { driverId: '233df4b9-d5b4-4758-ba4b-08baa66b43bd' }
+# [e2e:happy-path] 7/10 posting ride request
+# [e2e:happy-path] 7/10 ride request created {
+#   requestId: 'd0639432-daec-49dd-bb31-49152e876e21',
+#   quoteId: 'quote_c49a9f2fd50c'
+# }
+# [e2e:happy-path] 8/10 confirming ride request
+# [e2e:happy-path] 9/10 waiting for driver offer and accepting
+# [e2e:happy-path] 9/10 offer received {
+#   offerId: 'offer_d0639432-daec-49dd-bb31-49152e876e21_233df4b9-d5b4-4758-ba4b-08baa66b43bd'
+# }
+# [e2e:happy-path] 10/10 waiting for trip creation and completing trip
+# [e2e:happy-path] 10/10 trip created { tripId: 'trip_d0639432-daec-49dd-bb31-49152e876e21' }
+# [e2e:happy-path] 10/10 trip completed
+# [e2e:happy-path] validating event journal
+# [e2e:happy-path] ✓ lifecycle validated {
+#   capturedEvents: 3,
+#   types: [ 'RideMatched', 'TripCompleted', 'PaymentCaptured' ]
+# }
+# [e2e] ✓ happy path completed {
+#   correlationId: 'e2e-5a770ab5-ee12-4fbc-aad6-0f9042db26bf',
+#   eventCount: 3
+# }
+# Subtest: E2E Happy Path: Complete Ride Lifecycle
+    # Subtest: should complete a full ride from registration to payment
+    ok 1 - should complete a full ride from registration to payment
+      ---
+      duration_ms: 3669.060923
+      type: 'test'
+      ...
+    1..1
+ok 1 - E2E Happy Path: Complete Ride Lifecycle
+  ---
+  duration_ms: 3790.946455
+  type: 'suite'
+  ...
+1..1
+# tests 1
+# suites 1
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3926.907027

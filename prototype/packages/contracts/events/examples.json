@@ -29,6 +29,24 @@
       }
     }
   },
+  "RideCancelled": {
+    "version": 1,
+    "eventId": "event-ride-cancelled",
+    "correlationId": "ride-demo-1",
+    "occurredAt": "2026-12-01T12:00:15Z",
+    "type": "RideCancelled",
+    "source": "svc-02",
+    "data": { "requestId": "ride-1", "riderId": "rider-1" }
+  },
+  "OfferRejected": {
+    "version": 1,
+    "eventId": "event-offer-rejected",
+    "correlationId": "ride-demo-1",
+    "occurredAt": "2026-12-01T12:00:20Z",
+    "type": "OfferRejected",
+    "source": "svc-03",
+    "data": { "requestId": "ride-1", "riderId": "rider-1", "driverId": "driver-1", "offerId": "offer-1" }
+  },
   "RideMatched": {
     "version": 1,
     "eventId": "event-2",
