@@ -30,8 +30,8 @@ export function postTripRating(args: {
 
 export type UserRatingSummary = {
   userId: string;
-  averageScore: number;
-  ratingsCount: number;
+  average: number | null;
+  count: number;
 };
 
 export function getUserRatingSummary(userId: string, token: string): Promise<UserRatingSummary> {
