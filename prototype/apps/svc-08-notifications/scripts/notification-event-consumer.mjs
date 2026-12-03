@@ -1,5 +1,7 @@
+import console from 'node:console';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { setTimeout } from 'node:timers/promises';
 import { URL } from 'node:url';
 import { validatePayload } from '../../../packages/contracts/scripts/openapi.mjs';
 import { retryVisibilityTimeout } from '../../../packages/messaging/dist/index.js';
@@ -81,4 +83,60 @@ export async function pollNotificationEvents(sqs, dependencies) {
       QueueUrl, ReceiptHandle, VisibilityTimeout: retryVisibilityTimeout(receiveCount),
     });
   }
+}
+
+export function startNotificationConsumer({
+  sqs, dependencies, queueName = 'svc-08-events', pollIntervalMs = 500, logger = console,
+}) {
+  let stopped = false;
+  let queueUrl;
+
+  async function loop() {
+    while (!stopped) {
+      try {
+        if (!queueUrl) {
+          const { QueueUrl } = await sqs('GetQueueUrl', { QueueName: queueName });
+          queueUrl = QueueUrl;
+        }
+        const { Messages = [] } = await sqs('ReceiveMessage', {
+          QueueUrl: queueUrl, WaitTimeSeconds: 2, MaxNumberOfMessages: 10, AttributeNames: ['ApproximateReceiveCount'],
+        });
+        for (const { Body, ReceiptHandle, Attributes } of Messages) {
+          if (stopped) break;
+          let event;
+          try {
+            event = JSON.parse(Body);
+          } catch {
+            await sqs('DeleteMessage', { QueueUrl: queueUrl, ReceiptHandle });
+            continue;
+          }
+          let result;
+          try {
+            result = await applyNotificationEvent(event, dependencies);
+          } catch (error) {
+            logger.error?.('svc-08 notification consumer failed to process event', error);
+            result = 'retry';
+          }
+          if (result === 'processed' || result === 'ignored') {
+            await sqs('DeleteMessage', { QueueUrl: queueUrl, ReceiptHandle });
+            continue;
+          }
+          const receiveCount = Number(Attributes?.ApproximateReceiveCount ?? 1);
+          await sqs('ChangeMessageVisibility', {
+            QueueUrl: queueUrl, ReceiptHandle, VisibilityTimeout: retryVisibilityTimeout(receiveCount),
+          });
+        }
+      } catch (error) {
+        logger.error?.('svc-08 notification consumer poll failed', error);
+        queueUrl = undefined;
+        await setTimeout(pollIntervalMs);
+      }
+    }
+  }
+
+  const running = loop();
+  return async function stop() {
+    stopped = true;
+    try { await running; } catch { /* logged inside */ }
+  };
 }
