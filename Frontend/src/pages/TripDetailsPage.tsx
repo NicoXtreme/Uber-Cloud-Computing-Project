@@ -7,6 +7,7 @@ import { TripHeader } from '@/components/TripHeader';
 import { DriverActions, type DriverStep } from '@/components/DriverActions';
 import { RiderTripView } from '@/components/RiderTripView';
 import { PaymentCard } from '@/components/PaymentCard';
+import { RatingCard } from '@/components/RatingCard';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useSession } from '@/session/useSession';
 import { useLatestLocationPolling, useTripPolling } from '@/hooks/useTripPolling';
@@ -187,6 +188,9 @@ export default function TripDetailsPage() {
         <div className="flex flex-col gap-4">
           <RiderTripView trip={trip} latestLocation={locationQuery.data ?? null} />
           <PaymentCard payment={paymentQuery.data ?? null} tripCompleted={tripCompleted} />
+          {tripCompleted && isRider && (
+            <RatingCard tripId={trip.id} token={token} correlationId={correlationId} />
+          )}
           {!tripCompleted && (
             <button
               type="button"

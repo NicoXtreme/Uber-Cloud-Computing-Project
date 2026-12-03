@@ -1,4 +1,7 @@
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { DriverRatingBadge } from '@/components/DriverRatingBadge';
+import { SupportDialog } from '@/components/SupportDialog';
 import type { Trip, TripStatus } from '@/api/trips';
 
 const STATUS_LABEL: Record<TripStatus, string> = {
@@ -28,9 +31,22 @@ export function TripHeader({ trip, correlationId }: { trip: Trip; correlationId:
           cid: {correlationId.slice(0, 8)}
         </Badge>
       )}
-      <div className="ml-auto flex flex-col text-right text-xs text-muted-foreground">
-        <span>Rider: {trip.riderId.slice(0, 8)}</span>
-        <span>Driver: {trip.driverId.slice(0, 8)}</span>
+      <div className="ml-auto flex items-center gap-3">
+        <div className="flex flex-col text-right text-xs text-muted-foreground">
+          <span>Rider: {trip.riderId.slice(0, 8)}</span>
+          <span className="flex items-center justify-end gap-1">
+            Driver: {trip.driverId.slice(0, 8)}
+          </span>
+        </div>
+        <DriverRatingBadge userId={trip.driverId} />
+        <SupportDialog
+          tripId={trip.id}
+          trigger={
+            <Button size="icon-sm" variant="ghost" aria-label="Reportar un problema" title="Reportar un problema">
+              <span aria-hidden="true">⚑</span>
+            </Button>
+          }
+        />
       </div>
     </div>
   );

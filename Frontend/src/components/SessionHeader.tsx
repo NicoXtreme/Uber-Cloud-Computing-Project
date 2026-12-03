@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { SupportDialog } from '@/components/SupportDialog';
 import { useSession } from '@/session/useSession';
 
 export function SessionHeader() {
@@ -23,6 +24,13 @@ export function SessionHeader() {
       </div>
       <div className="flex items-center gap-3">
         <Badge variant="outline">{roleLabel}</Badge>
+        <SupportDialog
+          trigger={
+            <Button size="sm" variant="ghost">
+              Reportar un problema
+            </Button>
+          }
+        />
         <Button size="sm" variant="secondary" onClick={onLogout}>
           Cerrar sesión
         </Button>
