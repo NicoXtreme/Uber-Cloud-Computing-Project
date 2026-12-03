@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import L from 'leaflet';
 import { MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from 'react-leaflet';
 import type { GeoPoint } from '@/api/rides';
@@ -77,7 +77,21 @@ function toLatLng(point: GeoPoint): [number, number] {
 
 function FitBounds({ routes, driver }: { routes: MapRoute[]; driver?: DriverPing | null }) {
   const map = useMap();
+  const lastFitKey = useRef<string | null>(null);
+
+  const routeKey = routes
+    .map(
+      (r) =>
+        `${r.id}:${r.pickup.latitude},${r.pickup.longitude}->${r.destination.latitude},${r.destination.longitude}`,
+    )
+    .join('|');
+  const hasDriver = driver ? '1' : '0';
+  const fitKey = `${routeKey}|d:${hasDriver}`;
+
   useEffect(() => {
+    if (lastFitKey.current === fitKey) return;
+    lastFitKey.current = fitKey;
+
     const points: [number, number][] = [];
     for (const route of routes) {
       points.push(toLatLng(route.pickup));
@@ -91,7 +105,8 @@ function FitBounds({ routes, driver }: { routes: MapRoute[]; driver?: DriverPing
     }
     const bounds = L.latLngBounds(points);
     map.fitBounds(bounds, { padding: [32, 32], maxZoom: 14 });
-  }, [map, routes, driver]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, fitKey]);
   return null;
 }
 
@@ -116,8 +131,8 @@ export function RideMap({
         center={effectiveCenter}
         zoom={zoom}
         scrollWheelZoom
-        className="h-full w-full rounded-lg"
-        style={{ minHeight: 280, background: 'oklch(0.2 0 0)' }}
+        className="h-full w-full min-h-48 rounded-lg"
+        style={{ background: 'oklch(0.2 0 0)' }}
       >
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'

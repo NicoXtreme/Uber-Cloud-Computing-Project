@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { GeoPoint } from '@/api/rides';
@@ -10,15 +10,36 @@ type CoordInputProps = {
   disabled?: boolean;
 };
 
-function parseCoord(raw: string, fallback: number): number {
-  if (raw === '' || raw === '-') return fallback;
-  const parsed = Number(raw);
-  return Number.isFinite(parsed) ? parsed : fallback;
+function parseFiniteNumber(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (trimmed === '' || trimmed === '-' || trimmed === '.' || trimmed === '-.') return null;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) ? parsed : null;
 }
 
 export function CoordInput({ label, value, onChange, disabled }: CoordInputProps) {
   const latId = useId();
   const lngId = useId();
+  const [latText, setLatText] = useState(() => String(value.latitude));
+  const [lngText, setLngText] = useState(() => String(value.longitude));
+  // why: only sync draft text when `value` changes from the outside (preset picker, etc.).
+  // Depending on the draft text would reset mid-typing (e.g. "-" would be wiped before "-4").
+  const lastExtLatRef = useRef(value.latitude);
+  const lastExtLngRef = useRef(value.longitude);
+
+  useEffect(() => {
+    if (lastExtLatRef.current !== value.latitude) {
+      lastExtLatRef.current = value.latitude;
+      setLatText(String(value.latitude));
+    }
+  }, [value.latitude]);
+
+  useEffect(() => {
+    if (lastExtLngRef.current !== value.longitude) {
+      lastExtLngRef.current = value.longitude;
+      setLngText(String(value.longitude));
+    }
+  }, [value.longitude]);
 
   return (
     <fieldset className="flex flex-col gap-2" disabled={disabled}>
@@ -34,10 +55,16 @@ export function CoordInput({ label, value, onChange, disabled }: CoordInputProps
             inputMode="decimal"
             autoComplete="off"
             spellCheck={false}
-            value={String(value.latitude)}
-            onChange={(e) =>
-              onChange({ ...value, latitude: parseCoord(e.currentTarget.value, value.latitude) })
-            }
+            value={latText}
+            onChange={(e) => {
+              const raw = e.currentTarget.value;
+              setLatText(raw);
+              const parsed = parseFiniteNumber(raw);
+              if (parsed !== null) onChange({ ...value, latitude: parsed });
+            }}
+            onBlur={() => {
+              if (parseFiniteNumber(latText) === null) setLatText(String(value.latitude));
+            }}
           />
         </div>
         <div className="flex flex-col gap-1">
@@ -50,10 +77,16 @@ export function CoordInput({ label, value, onChange, disabled }: CoordInputProps
             inputMode="decimal"
             autoComplete="off"
             spellCheck={false}
-            value={String(value.longitude)}
-            onChange={(e) =>
-              onChange({ ...value, longitude: parseCoord(e.currentTarget.value, value.longitude) })
-            }
+            value={lngText}
+            onChange={(e) => {
+              const raw = e.currentTarget.value;
+              setLngText(raw);
+              const parsed = parseFiniteNumber(raw);
+              if (parsed !== null) onChange({ ...value, longitude: parsed });
+            }}
+            onBlur={() => {
+              if (parseFiniteNumber(lngText) === null) setLngText(String(value.longitude));
+            }}
           />
         </div>
       </div>

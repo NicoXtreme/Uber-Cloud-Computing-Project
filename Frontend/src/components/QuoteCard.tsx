@@ -6,10 +6,11 @@ import type { Quote } from '@/api/rides';
 type QuoteCardProps = {
   quote: Quote;
   onConfirm: () => void;
+  onReset?: () => void;
   confirming: boolean;
 };
 
-export function QuoteCard({ quote, onConfirm, confirming }: QuoteCardProps) {
+export function QuoteCard({ quote, onConfirm, onReset, confirming }: QuoteCardProps) {
   return (
     <Card>
       <CardHeader>
@@ -27,9 +28,22 @@ export function QuoteCard({ quote, onConfirm, confirming }: QuoteCardProps) {
           <span className="text-sm text-muted-foreground">Tiempo estimado</span>
           <span className="tabular-nums">{formatEtaSeconds(quote.etaSeconds)}</span>
         </div>
-        <Button onClick={onConfirm} disabled={confirming}>
-          {confirming ? 'Confirmando…' : 'Confirmar viaje'}
-        </Button>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          {onReset && (
+            <Button
+              type="button"
+              variant="outline"
+              className="sm:flex-1"
+              onClick={onReset}
+              disabled={confirming}
+            >
+              Cambiar ruta
+            </Button>
+          )}
+          <Button className="sm:flex-[2]" onClick={onConfirm} disabled={confirming}>
+            {confirming ? 'Confirmando…' : 'Confirmar viaje'}
+          </Button>
+        </div>
       </CardContent>
     </Card>
   );

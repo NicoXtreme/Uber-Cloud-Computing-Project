@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -19,6 +19,8 @@ import { ApiError } from '@/api/client';
 import {
   confirmRideRequest,
   createRideRequest,
+  getRideRequest,
+  isTerminalStatus,
   type GeoPoint,
   type RideRequest,
   type ServiceType,
@@ -30,6 +32,27 @@ import { RIDE_PRESETS, presetFor, type RidePreset } from '@/lib/presets';
 const SERVICE_TYPES: ServiceType[] = ['standard', 'premium', 'xl'];
 
 const DEFAULT_PRESET = RIDE_PRESETS[0];
+
+function rideStorageKey(sub: string): string {
+  return `rider:lastRide:${sub}`;
+}
+
+function readStoredRide(sub: string): { rideId: string; correlationId: string | null } | null {
+  try {
+    const raw = localStorage.getItem(rideStorageKey(sub));
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== 'object' || parsed === null) return null;
+    const { rideId, correlationId } = parsed as Record<string, unknown>;
+    if (typeof rideId !== 'string') return null;
+    return {
+      rideId,
+      correlationId: typeof correlationId === 'string' ? correlationId : null,
+    };
+  } catch {
+    return null;
+  }
+}
 
 export default function RiderDashboard() {
   const { session } = useSession();
@@ -48,6 +71,45 @@ export default function RiderDashboard() {
   const [fieldErrors, setFieldErrors] = useState<string[]>([]);
 
   const token = session?.accessToken ?? '';
+  const sub = session?.sub ?? null;
+
+  useEffect(() => {
+    if (!sub || !token) return;
+    const stored = readStoredRide(sub);
+    if (!stored) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const found = await getRideRequest({ rideId: stored.rideId, token });
+        if (cancelled) return;
+        if (isTerminalStatus(found.status)) {
+          localStorage.removeItem(rideStorageKey(sub));
+          return;
+        }
+        setRide(found);
+        setPickup(found.pickup);
+        setDestination(found.destination);
+        setServiceType(found.serviceType);
+        if (stored.correlationId) {
+          setCorrelationId(stored.correlationId);
+          pushCorrelationId(stored.correlationId);
+        }
+      } catch {
+        localStorage.removeItem(rideStorageKey(sub));
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [sub, token, pushCorrelationId]);
+
+  useEffect(() => {
+    if (!sub) return;
+    const key = rideStorageKey(sub);
+    if (ride && !isTerminalStatus(ride.status)) {
+      localStorage.setItem(key, JSON.stringify({ rideId: ride.id, correlationId }));
+    } else {
+      localStorage.removeItem(key);
+    }
+  }, [sub, ride, correlationId]);
 
   const selectedPreset = useMemo(() => presetFor(pickup, destination) ?? null, [pickup, destination]);
 
@@ -119,19 +181,33 @@ export default function RiderDashboard() {
     (matched: RideRequest) => {
       if (redirected) return;
       setRedirected(true);
-      toast.success('¡Encontramos conductor!');
+      toast.success('¡Encontramos conductor!', { id: 'ride-matched' });
       const cid = correlationId ? `?cid=${correlationId}` : '';
-      navigate(`/trips/trip_${matched.id}${cid}`);
+      const tripId = matched.tripId ?? `trip_${matched.id}`;
+      navigate(`/trips/${tripId}${cid}`);
     },
     [navigate, redirected, correlationId],
   );
 
-  const onCancelled = useCallback(() => {
-    toast.error('El viaje fue cancelado');
+  const onCancelled = useCallback((terminated: RideRequest) => {
+    if (terminated.status === 'no_driver_found') {
+      toast.error('No encontramos conductores disponibles. Intenta de nuevo.');
+    } else if (terminated.status === 'expired') {
+      toast.error('La solicitud expiró. Pide una nueva cotización.');
+    } else {
+      toast.error('El viaje fue cancelado');
+    }
     setRide(null);
     setCorrelationId(null);
     setRedirected(false);
   }, []);
+
+  function onResetQuote() {
+    if (confirming) return;
+    setRide(null);
+    setCorrelationId(null);
+    setFieldErrors([]);
+  }
 
   const canGetQuote = !quoting && !ride;
   const canConfirm = ride?.status === 'pending_confirmation' && ride.quote != null;
@@ -222,7 +298,12 @@ export default function RiderDashboard() {
                   />
                 </CardContent>
               </Card>
-              <QuoteCard quote={ride.quote} onConfirm={onConfirm} confirming={confirming || !canConfirm} />
+              <QuoteCard
+                quote={ride.quote}
+                onConfirm={onConfirm}
+                onReset={onResetQuote}
+                confirming={confirming || !canConfirm}
+              />
             </>
           )}
           {ride && inProgress && token && (
@@ -244,6 +325,7 @@ export default function RiderDashboard() {
               <RideStatusCard
                 rideId={ride.id}
                 token={token}
+                correlationId={correlationId ?? ''}
                 initial={ride}
                 onMatched={onMatched}
                 onCancelled={onCancelled}

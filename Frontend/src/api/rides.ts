@@ -9,6 +9,8 @@ export type RideStatus =
   | 'searching'
   | 'matched'
   | 'accepted'
+  | 'no_driver_found'
+  | 'expired'
   | 'cancelled'
   | 'completed';
 
@@ -29,6 +31,7 @@ export type RideRequest = {
   serviceType: ServiceType;
   quote?: Quote;
   driverId?: string | null;
+  tripId?: string;
 };
 
 export type CreateRideArgs = {
@@ -82,7 +85,35 @@ export function getRideRequest(args: GetRideArgs): Promise<RideRequest> {
   });
 }
 
-export const TERMINAL_STATUSES: RideStatus[] = ['matched', 'accepted', 'cancelled', 'completed'];
+export type CancelRideArgs = {
+  rideId: string;
+  token: string;
+  correlationId: string;
+  reason?: string;
+};
+
+export function cancelRideRequest(args: CancelRideArgs): Promise<RideRequest> {
+  const { rideId, token, correlationId, reason } = args;
+  return apiFetch<RideRequest>(`/api/svc-02/v1/ride-requests/${encodeURIComponent(rideId)}/cancel`, {
+    method: 'POST',
+    body: reason ? { reason } : {},
+    token,
+    correlationId,
+  });
+}
+
+export function isCancellableStatus(status: RideStatus): boolean {
+  return status === 'pending_confirmation' || status === 'searching';
+}
+
+export const TERMINAL_STATUSES: RideStatus[] = [
+  'matched',
+  'accepted',
+  'no_driver_found',
+  'expired',
+  'cancelled',
+  'completed',
+];
 
 export function isTerminalStatus(status: RideStatus): boolean {
   return TERMINAL_STATUSES.includes(status);

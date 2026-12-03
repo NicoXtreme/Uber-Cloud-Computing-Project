@@ -1,14 +1,24 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { getRideRequest, isTerminalStatus, type RideRequest, type RideStatus } from '@/api/rides';
+import {
+  cancelRideRequest,
+  getRideRequest,
+  isCancellableStatus,
+  isTerminalStatus,
+  type RideRequest,
+  type RideStatus,
+} from '@/api/rides';
+import { ApiError } from '@/api/client';
 import { formatCurrencyMinor, formatEtaSeconds } from '@/lib/format';
 
 type RideStatusCardProps = {
   rideId: string;
   token: string;
+  correlationId: string;
   initial: RideRequest;
   onMatched: (ride: RideRequest) => void;
   onCancelled?: (ride: RideRequest) => void;
@@ -23,6 +33,10 @@ function describeStatus(status: RideStatus): string {
     case 'matched':
     case 'accepted':
       return '¡Conductor asignado!';
+    case 'no_driver_found':
+      return 'No encontramos conductores disponibles';
+    case 'expired':
+      return 'La solicitud expiró';
     case 'cancelled':
       return 'Viaje cancelado';
     case 'completed':
@@ -30,7 +44,7 @@ function describeStatus(status: RideStatus): string {
   }
 }
 
-export function RideStatusCard({ rideId, token, initial, onMatched, onCancelled }: RideStatusCardProps) {
+export function RideStatusCard({ rideId, token, correlationId, initial, onMatched, onCancelled }: RideStatusCardProps) {
   const query = useQuery({
     queryKey: ['ride', rideId],
     queryFn: ({ signal }) => getRideRequest({ rideId, token, signal }),
@@ -44,11 +58,40 @@ export function RideStatusCard({ rideId, token, initial, onMatched, onCancelled 
   });
 
   const ride = query.data ?? initial;
+  const [cancelling, setCancelling] = useState(false);
+
+  async function onCancelClick() {
+    if (cancelling || !isCancellableStatus(ride.status)) return;
+    setCancelling(true);
+    try {
+      const terminated = await cancelRideRequest({ rideId, token, correlationId });
+      onCancelled?.(terminated);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        toast.error('El viaje ya no se puede cancelar.');
+      } else {
+        toast.error('No pudimos cancelar el viaje');
+      }
+    } finally {
+      setCancelling(false);
+    }
+  }
 
   useEffect(() => {
     if (ride.status === 'matched' || ride.status === 'accepted') onMatched(ride);
-    else if (ride.status === 'cancelled') onCancelled?.(ride);
+    else if (
+      ride.status === 'cancelled' ||
+      ride.status === 'no_driver_found' ||
+      ride.status === 'expired'
+    ) {
+      onCancelled?.(ride);
+    }
   }, [ride.status, ride, onMatched, onCancelled]);
+
+  const isFailed =
+    ride.status === 'cancelled' ||
+    ride.status === 'no_driver_found' ||
+    ride.status === 'expired';
 
   return (
     <Card>
@@ -58,7 +101,7 @@ export function RideStatusCard({ rideId, token, initial, onMatched, onCancelled 
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <div className="flex items-center gap-2">
-          <Badge variant={ride.status === 'cancelled' ? 'destructive' : 'secondary'}>
+          <Badge variant={isFailed ? 'destructive' : 'secondary'}>
             {ride.status}
           </Badge>
           <span className="text-sm text-muted-foreground">{describeStatus(ride.status)}</span>
@@ -73,13 +116,15 @@ export function RideStatusCard({ rideId, token, initial, onMatched, onCancelled 
             <div className="text-right tabular-nums">{formatEtaSeconds(ride.quote.etaSeconds)}</div>
           </div>
         )}
-        <Button
-          variant="destructive"
-          disabled
-          title="Disponible desde la pantalla del viaje"
-        >
-          Cancelar viaje
-        </Button>
+        {isCancellableStatus(ride.status) && (
+          <Button
+            variant="destructive"
+            onClick={onCancelClick}
+            disabled={cancelling}
+          >
+            {cancelling ? 'Cancelando…' : 'Cancelar viaje'}
+          </Button>
+        )}
       </CardContent>
     </Card>
   );
