@@ -22,9 +22,15 @@ npm run db:init -- dynamodb
 npm run db:verify -- dynamodb
 npm test
 npm run test:integration --workspace @uber-prototype/svc-08-notifications
+
+# Event consumption + DLQ (requires ElasticMQ)
+npm run test:integration:events --workspace @uber-prototype/svc-08-notifications
+
+# Compose packaging verification (requires full profile running)
+npm run test:integration:runtime --workspace @uber-prototype/svc-08-notifications
 ```
 
-The integration suite uses unique recipients and message IDs and cleans up its records. It verifies persistence across process restarts, isolated reads and writes, indexed pagination, and conditional updates. Transport tests use a loopback socket.
+The integration suites are documented in [integration/README.md](./integration/README.md). The DynamoDB suite uses unique recipients and message IDs and cleans up its records. It verifies persistence across process restarts, isolated reads and writes, indexed pagination, and conditional updates. Transport tests use a loopback socket.
 
 ## Docker Compose runtime
 
@@ -38,10 +44,18 @@ docker compose --profile full exec -T svc-08 node -e "fetch('http://127.0.0.1:' 
 
 SVC-08 runs on the private backend network in the `full` profile. Compose uses `SVC_08_PORT` for its internal listener and sets `SVC_08_DYNAMODB_ENDPOINT` to the Docker DNS address. Host-run instances use the loopback endpoint from the local environment file. The Docker build context excludes local environment files. The service has no published port or Traefik route.
 
+The [Dockerfile](./Dockerfile) uses a multi-stage build:
+1. `manifests` — copies package manifests
+2. `build` — installs dev deps, compiles TypeScript
+3. `production-dependencies` — installs runtime deps only
+4. `runtime` — final image with compiled code, runs as `node` user (non-root)
+
+Health check runs every 10s and probes `/health/live` from inside the container.
+
 - `/health/live` reports process health. Docker uses it for its health check, so a temporary database outage leaves the process running.
 - `/health/ready` returns `200` when the DynamoDB table and recipient history index are active. It returns `503` before initialization or during a database outage. Compose's `--wait` checks liveness, so run the readiness check after database initialization.
 
-On SIGTERM or SIGINT, the server stops accepting new connections, allows up to five seconds for outstanding HTTP requests, then closes the DynamoDB client.
+On SIGTERM or SIGINT, the server stops accepting new connections, allows up to five seconds for outstanding HTTP requests, then closes the DynamoDB client and stops consumers.
 
 ## Notification HTTP API
 
