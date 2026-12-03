@@ -1,0 +1,136 @@
+name: AWS Delivery (manual, disabled)
+
+on:
+  workflow_dispatch:
+    inputs:
+      enable_deploy:
+        description: 'Enable the deploy job. Must be true AND all required secrets configured. Default is false (synth only).'
+        type: boolean
+        default: false
+        required: true
+      environment:
+        description: 'Target environment. Maps to a GitHub Environment with its own protection rules.'
+        type: choice
+        options:
+          - dev
+          - staging
+          - prod
+        default: dev
+        required: true
+      confirm:
+        description: 'Type DEPLOY to confirm. Required when enable_deploy is true.'
+        type: string
+        default: ''
+        required: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  validate:
+    name: Validate CDK (offline synth)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: prototype/infra/cdk
+    env:
+      CDK_DISABLE_VERSION_CHECK: '1'
+      CDK_DEFAULT_ACCOUNT: '123456789012'
+      CDK_DEFAULT_REGION: 'us-east-1'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: prototype/infra/cdk/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Test template assertions
+        run: npm run test:templates
+
+      - name: Synthesize CloudFormation templates
+        run: npm run synth
+
+  deploy:
+    name: Deploy to AWS (gated, no-op in Delivery 4)
+    needs: validate
+    if: ${{ inputs.enable_deploy == true }}
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    defaults:
+      run:
+        working-directory: prototype/infra/cdk
+    steps:
+      - name: Verify confirmation phrase
+        run: |
+          if [ "${{ inputs.confirm }}" != "DEPLOY" ]; then
+            echo "::error::'enable_deploy' is true but 'confirm' is not 'DEPLOY'. Aborting."
+            exit 1
+          fi
+
+      - name: Verify required AWS secrets are configured
+        env:
+          AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+          AWS_REGION: ${{ secrets.AWS_REGION }}
+          AWS_DEPLOY_ROLE_ARN: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+        run: |
+          missing=0
+          for var in AWS_ACCOUNT_ID AWS_REGION AWS_DEPLOY_ROLE_ARN; do
+            if [ -z "${!var}" ]; then
+              echo "::error::Required secret '$var' is not configured for environment '${{ inputs.environment }}'."
+              missing=1
+            fi
+          done
+          if [ "$missing" -eq 1 ]; then
+            echo "::error::See prototype/infra/aws/README.md for the enablement checklist."
+            exit 1
+          fi
+
+      - name: Deploy step is intentionally disabled for Delivery 4
+        run: |
+          echo "::warning::AWS deploy is intentionally disabled for Delivery 4."
+          echo "Preconditions passed but no AWS resources were created."
+          echo "To enable actual deployment in a future delivery, uncomment the"
+          echo "'Configure AWS credentials' and 'cdk deploy' steps in this workflow"
+          echo "and follow prototype/infra/aws/README.md."
+
+      # Enablement checklist for a future delivery (DO NOT UNCOMMENT until the
+      # team agrees AWS deployments are in scope and secrets are provisioned):
+      #
+      # - name: Configure AWS credentials via OIDC
+      #   uses: aws-actions/configure-aws-credentials@v4
+      #   with:
+      #     role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+      #     aws-region: ${{ secrets.AWS_REGION }}
+      #
+      # - name: Checkout
+      #   uses: actions/checkout@v4
+      #
+      # - name: Setup Node.js
+      #   uses: actions/setup-node@v4
+      #   with:
+      #     node-version: '22'
+      #     cache: 'npm'
+      #     cache-dependency-path: prototype/infra/cdk/package-lock.json
+      #
+      # - name: Install dependencies
+      #   run: npm ci
+      #
+      # - name: Build
+      #   run: npm run build
+      #
+      # - name: CDK diff
+      #   run: npx cdk diff --all
+      #
+      # - name: CDK deploy
+      #   run: npx cdk deploy --all --require-approval never
